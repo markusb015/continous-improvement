@@ -185,3 +185,9 @@
 .country-cell small { color: #9ba6b8; font-size: 8px; line-height: 1.4; overflow-wrap: anywhere; }
 .country-cell .country-match-ok { color: #72c89d; }
 .country-cell .country-match-review { color: #e3b76c; }
+
+
+/* Keep country details inside a normal table cell. */
+.ticket-results-table { min-width: 1650px; }
+.ticket-results-table td.country-cell { min-width: 190px; max-width: 240px; display: table-cell; }
+.country-cell-content { display: flex; flex-direction: column; gap: 4px; color: #d8e0ed; }
