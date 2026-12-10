@@ -305,3 +305,65 @@ h1 { font-size: 18px; }
 @media (hover: none) {
   .diagnostic-info-button { opacity: 1; pointer-events: auto; }
 }
+
+
+/* Readability pass: near-full-width report and larger dashboard typography */
+.app-shell { width: 98vw; }
+
+h1 { font-size: 21px; }
+h2 { font-size: clamp(25px, 2.3vw, 34px); }
+.subtitle { font-size: 13px; }
+.clock { font-size: 12px; }
+.button { font-size: 14px; padding: 11px 16px; }
+.eyebrow { font-size: 11px; }
+.intro-copy { font-size: 15px; }
+.upload-heading h3 { font-size: 16px; }
+.upload-heading p { font-size: 13px; }
+.file-action { font-size: 14px; }
+.file-hint { font-size: 12px; }
+.file-status { font-size: 13px; }
+.processing-note { font-size: 13px; }
+.report-meta { font-size: 12px; }
+.metric-card { padding: 16px 17px 15px; }
+.metric-label { font-size: 13px; }
+.metric-card strong { font-size: 32px; }
+.metric-foot { font-size: 11px; }
+.panel-heading { min-height: 70px; padding: 15px 17px; }
+.panel-heading h3 { font-size: 16px; }
+.panel-heading p { font-size: 12px; }
+.small-count { font-size: 12px; padding: 6px 10px; }
+.data-table { font-size: 13px; }
+.data-table th { height: 40px; padding: 0 12px; font-size: 12px; }
+.data-table td { padding: 12px; font-size: 13px; line-height: 1.55; }
+.rule-pair-list { gap: 11px; }
+.rule-pair-line { gap: 5px; padding-left: 10px; }
+.rule-pair-line strong { font-size: 12px; }
+.rule-pair-line small { font-size: 11px; line-height: 1.5; }
+.ticket-results-table td:nth-child(1) { font-size: 12px; }
+.ticket-results-table td.description-cell { font-size: 13px; line-height: 1.6; }
+.result-badge { font-size: 12px; padding: 5px 8px; }
+.match-list { gap: 9px; }
+.match-item { gap: 5px; padding-left: 10px; }
+.match-item strong { font-size: 13px; }
+.match-item small { font-size: 11px; line-height: 1.5; }
+.no-match-text { font-size: 12px; }
+.diagnostic-info-button { width: 32px; height: 32px; font-size: 16px; }
+.diagnostic-tooltip { font-size: 14px; line-height: 1.65; max-width: min(480px, calc(100vw - 24px)); }
+.filter-tab { min-height: 34px; padding: 0 11px; font-size: 12px; }
+.filter-tab span { font-size: 11px; }
+.search-wrap { height: 36px; width: min(290px, 100%); }
+.search-wrap input { font-size: 13px; }
+.pagination-bar { min-height: 54px; font-size: 12px; }
+.button-page { font-size: 12px; padding: 8px 11px; }
+.app-footer { font-size: 11px; }
+
+@media (max-width: 1050px) {
+  .app-shell { width: 96vw; }
+}
+@media (max-width: 760px) {
+  .app-shell { width: calc(100% - 20px); }
+  .data-table { font-size: 12px; }
+  .data-table th { font-size: 11px; }
+  .data-table td { font-size: 12px; }
+  .ticket-results-table td.description-cell { font-size: 12px; }
+}
