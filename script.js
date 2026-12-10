@@ -60,6 +60,7 @@
     ticketFileName: "",
     activeFilter: "all",
     search: "",
+    selectedAlertTypes: new Set(),
     page: 1,
     hasReport: false
   };
@@ -75,6 +76,11 @@
     reportSection: $("#report-section"),
     resultSearch: $("#result-search"),
     resultFilters: [...document.querySelectorAll(".filter-tab")],
+    alertTypeFilterButton: $("#alert-type-filter-button"),
+    alertTypeFilterPanel: $("#alert-type-filter-panel"),
+    alertTypeFilterOptions: $("#alert-type-filter-options"),
+    alertTypeFilterCount: $("#alert-type-filter-count"),
+    clearAlertTypeFilter: $("#clear-alert-type-filter"),
     ruleResults: $("#rule-results"),
     ticketResults: $("#ticket-results"),
     emptyResults: $("#empty-results"),
@@ -502,11 +508,81 @@
     });
   }
 
+  function updateAlertTypeFilterButton() {
+    const count = state.selectedAlertTypes.size;
+    elements.alertTypeFilterCount.textContent = count ? String(count) : "";
+    elements.alertTypeFilterCount.hidden = count === 0;
+    elements.alertTypeFilterButton.classList.toggle("is-active", count > 0);
+    elements.alertTypeFilterButton.setAttribute("aria-pressed", String(count > 0));
+    elements.alertTypeFilterButton.setAttribute(
+      "aria-label",
+      count ? `Filter by alert type, ${count} selected` : "Filter by alert type"
+    );
+    elements.alertTypeFilterButton.title = count
+      ? `${count} alert type filter(s) active`
+      : "Filter by matched alert type";
+  }
+
+  function renderAlertTypeFilterOptions() {
+    const groups = getRuleGroups(state.rules);
+    elements.alertTypeFilterOptions.replaceChildren();
+
+    groups.forEach((group) => {
+      const matchedCount = state.results.filter((result) =>
+        result.matches.some((match) => match.typeKey === group.key)
+      ).length;
+
+      const label = document.createElement("label");
+      label.className = "alert-type-option";
+
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.value = group.key;
+      checkbox.dataset.alertType = group.key;
+      checkbox.checked = state.selectedAlertTypes.has(group.key);
+      checkbox.addEventListener("change", () => {
+        if (checkbox.checked) state.selectedAlertTypes.add(group.key);
+        else state.selectedAlertTypes.delete(group.key);
+
+        state.page = 1;
+        updateAlertTypeFilterButton();
+        renderTicketResults();
+      });
+
+      const name = document.createElement("span");
+      name.className = "alert-type-option-name";
+      name.textContent = group.type;
+
+      const count = document.createElement("span");
+      count.className = "alert-type-option-count";
+      count.textContent = matchedCount.toLocaleString();
+
+      label.append(checkbox, name, count);
+      elements.alertTypeFilterOptions.appendChild(label);
+    });
+
+    updateAlertTypeFilterButton();
+  }
+
+  function setAlertTypeFilterOpen(open) {
+    elements.alertTypeFilterPanel.hidden = !open;
+    elements.alertTypeFilterButton.setAttribute("aria-expanded", String(open));
+    if (open) {
+      const firstCheckbox = elements.alertTypeFilterOptions.querySelector("input");
+      if (firstCheckbox) firstCheckbox.focus({ preventScroll: true });
+    }
+  }
+
   function getFilteredResults() {
     const query = normalizeText(state.search);
     return state.results.filter((result) => {
       const filterMatches = state.activeFilter === "all" || result.resultKey === state.activeFilter;
       if (!filterMatches) return false;
+
+      const alertTypeMatches = state.selectedAlertTypes.size === 0
+        || result.matches.some((match) => state.selectedAlertTypes.has(match.typeKey));
+      if (!alertTypeMatches) return false;
+
       if (!query) return true;
       const diagnosticTerms = [
         result.fieldDiagnostics.message,
@@ -731,11 +807,14 @@
     state.hasReport = true;
     state.activeFilter = "all";
     state.search = "";
+    state.selectedAlertTypes.clear();
     state.page = 1;
     elements.resultSearch.value = "";
     elements.resultFilters.forEach((button) => button.classList.toggle("active", button.dataset.filter === "all"));
+    setAlertTypeFilterOpen(false);
     renderSummary();
     renderRulePerformance();
+    renderAlertTypeFilterOptions();
     renderTicketResults();
     elements.reportSection.hidden = false;
     elements.reportSection.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -890,6 +969,7 @@
     state.ticketFileName = "";
     state.activeFilter = "all";
     state.search = "";
+    state.selectedAlertTypes.clear();
     state.page = 1;
     state.hasReport = false;
     elements.ticketsFile.value = "";
@@ -929,6 +1009,28 @@
     state.page = 1;
     renderTicketResults();
   });
+
+  elements.alertTypeFilterButton.addEventListener("click", () => {
+    const isOpen = elements.alertTypeFilterButton.getAttribute("aria-expanded") === "true";
+    setAlertTypeFilterOpen(!isOpen);
+  });
+
+  elements.clearAlertTypeFilter.addEventListener("click", () => {
+    state.selectedAlertTypes.clear();
+    renderAlertTypeFilterOptions();
+    state.page = 1;
+    renderTicketResults();
+  });
+
+  document.addEventListener("click", (event) => {
+    const filterRoot = $(".alert-type-filter");
+    if (!filterRoot.contains(event.target)) setAlertTypeFilterOpen(false);
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") setAlertTypeFilterOpen(false);
+  });
+
   elements.resultFilters.forEach((button) => {
     button.addEventListener("click", () => {
       state.activeFilter = button.dataset.filter;
