@@ -839,6 +839,55 @@
     });
   }
 
+  function makeUniqueSheetName(value, usedNames) {
+    const base = String(value || "Alert Type")
+      .replace(/[\\\\/?*\\[\\]:]/g, " ")
+      .replace(/\\s+/g, " ")
+      .replace(/^'+|'+$/g, "")
+      .trim()
+      .slice(0, 31) || "Alert Type";
+
+    let candidate = base;
+    let suffixNumber = 2;
+    while (usedNames.has(candidate.toLocaleLowerCase())) {
+      const suffix = ` (${suffixNumber++})`;
+      candidate = `${base.slice(0, 31 - suffix.length)}${suffix}`;
+    }
+    usedNames.add(candidate.toLocaleLowerCase());
+    return candidate;
+  }
+
+  function addAlertTypeSheets(workbook, rulePerformance, outputHeaders, stateResults, toDetailRow, originalHeaders) {
+    const usedNames = new Set(workbook.SheetNames.map((name) => name.toLocaleLowerCase()));
+
+    rulePerformance.forEach((group) => {
+      const matchingResults = stateResults.filter((result) =>
+        result.matches.some((match) => match.typeKey === group.key)
+      );
+      const rows = matchingResults.map(toDetailRow);
+      const worksheet = XLSX.utils.aoa_to_sheet([outputHeaders, ...rows]);
+
+      applyRequestIdHyperlinks(worksheet, matchingResults, originalHeaders);
+
+      worksheet["!cols"] = outputHeaders.map((header, columnIndex) => {
+        const width = Math.max(
+          String(header).length + 3,
+          ...rows.slice(0, 100).map((row) => String(row[columnIndex] ?? "").length + 2)
+        );
+        return { wch: Math.min(60, Math.max(13, width)) };
+      });
+
+      if (outputHeaders.length) {
+        worksheet["!autofilter"] = {
+          ref: `A1:${XLSX.utils.encode_col(outputHeaders.length - 1)}${rows.length + 1}`
+        };
+      }
+
+      const sheetName = makeUniqueSheetName(group.type, usedNames);
+      XLSX.utils.book_append_sheet(workbook, worksheet, sheetName);
+    });
+  }
+
   function buildExportWorkbook() {
     const metrics = getMetrics(state.results);
     const rulePerformance = calculateRulePerformance(state.results, state.rules);
@@ -941,6 +990,18 @@
     applyRequestIdHyperlinks(noMatchSheet, noMatchResults, originalHeaders);
     XLSX.utils.book_append_sheet(workbook, multipleSheet, "Multiple Classifications");
     XLSX.utils.book_append_sheet(workbook, noMatchSheet, "No Match");
+
+    // Add one dedicated worksheet for each built-in alert type.
+    // Tickets with multiple alert types appear in each applicable worksheet.
+    addAlertTypeSheets(
+      workbook,
+      rulePerformance,
+      outputHeaders,
+      state.results,
+      toDetailRow,
+      originalHeaders
+    );
+
     return workbook;
   }
 
