@@ -828,20 +828,25 @@
       const countryCell = document.createElement("td");
       countryCell.className = "country-cell";
       if (result.isSite24x7) {
+        const countryContent = document.createElement("div");
+        countryContent.className = "country-cell-content";
+
         const countryName = document.createElement("strong");
         countryName.textContent = result.country || "Not identified";
-        countryCell.appendChild(countryName);
+        countryContent.appendChild(countryName);
 
         const sourceValues = document.createElement("small");
         sourceValues.textContent = "Subject: " + (result.subjectCountry || "—")
           + " · Title: " + (result.titleCountry || "—");
-        countryCell.appendChild(sourceValues);
+        countryContent.appendChild(sourceValues);
 
         const consistency = document.createElement("small");
         consistency.className = result.countryMatchStatus === "Both match"
           ? "country-match-ok" : "country-match-review";
         consistency.textContent = result.countryMatchStatus;
-        countryCell.appendChild(consistency);
+        countryContent.appendChild(consistency);
+
+        countryCell.appendChild(countryContent);
       } else {
         countryCell.textContent = "—";
       }
