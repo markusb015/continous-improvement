@@ -367,3 +367,133 @@ h2 { font-size: clamp(25px, 2.3vw, 34px); }
   .data-table td { font-size: 12px; }
   .ticket-results-table td.description-cell { font-size: 12px; }
 }
+
+
+/* Upload dialog */
+.upload-modal {
+  width: min(760px, calc(100vw - 32px));
+  max-width: 760px;
+  max-height: min(88vh, 760px);
+  margin: auto;
+  padding: 24px;
+  overflow: auto;
+  border: 1px solid #3b4d68;
+  border-radius: 18px;
+  background: #171719;
+  color: #e8e8eb;
+  box-shadow: 0 24px 80px #000b;
+}
+.upload-modal::backdrop {
+  background: rgb(0 0 0 / 72%);
+  backdrop-filter: blur(4px);
+}
+.upload-modal-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 20px;
+}
+.upload-modal-heading .eyebrow { margin-bottom: 7px; }
+.upload-modal-heading h2 { font-size: 24px; }
+.upload-modal-copy {
+  margin: 8px 0 0;
+  color: #a5a5ad;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.modal-close {
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #404045;
+  border-radius: 9px;
+  background: #222225;
+  color: #d7d7dc;
+  font-size: 24px;
+  line-height: 1;
+}
+.modal-close:hover { background: #303035; border-color: #62626a; }
+.upload-modal .upload-grid { display: grid; grid-template-columns: minmax(0, 1fr); }
+.upload-modal .ticket-upload-card { width: 100%; max-width: none; }
+.upload-modal .processing-bar {
+  align-items: center;
+  margin-top: 16px;
+  padding: 12px 0 0;
+  border-top: 1px solid #303034;
+  border-bottom: 0;
+}
+.upload-modal .processing-bar .button { flex: 0 0 auto; }
+
+.rules-accordion { overflow: hidden; }
+.rules-accordion-summary {
+  min-height: 70px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+.rules-accordion-summary::-webkit-details-marker { display: none; }
+.rules-accordion-summary::marker { content: ""; }
+.accordion-summary-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.accordion-chevron {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #3b3b41;
+  border-radius: 8px;
+  color: #c8c8ce;
+  font-size: 18px;
+  line-height: 1;
+  transition: transform .18s ease, background .18s ease;
+}
+.rules-accordion-summary:hover .accordion-chevron {
+  background: #29292d;
+  border-color: #56565e;
+}
+.rules-accordion[open] .accordion-chevron { transform: rotate(180deg); }
+.rules-accordion .rules-scroll { border-top: 1px solid #303034; }
+
+.ticket-results-table { border-collapse: collapse; }
+.ticket-results-table tbody td {
+  display: table-cell !important;
+  border-bottom: 1px solid #343438;
+  vertical-align: middle;
+}
+.ticket-results-table tbody tr:last-child td { border-bottom: 0; }
+.ticket-results-table td.diagnostic-cell,
+.ticket-results-table td:nth-child(6) {
+  width: 1%;
+  min-width: 62px !important;
+  max-width: 76px;
+  padding: 8px 10px !important;
+  text-align: center;
+  white-space: nowrap;
+  vertical-align: middle !important;
+}
+.ticket-results-table td.diagnostic-cell {
+  display: table-cell !important;
+}
+.ticket-results-table .diagnostic-info-button {
+  display: inline-grid;
+  margin: 0 auto;
+  vertical-align: middle;
+}
+@media (max-width: 760px) {
+  .upload-modal { padding: 18px; }
+  .upload-modal-heading h2 { font-size: 21px; }
+  .upload-modal .processing-bar { align-items: stretch; }
+  .upload-modal .processing-bar .button { width: 100%; }
+  .rules-accordion-summary { align-items: flex-start; }
+  .accordion-summary-actions { gap: 7px; }
+}
