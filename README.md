@@ -1,36 +1,43 @@
 # Ticket Audit
 
-A static browser-based tool for validating alert-classification keyword pairs against resolved IT tickets.
-
-## Run locally
-
-Open `index.html` in a modern browser, or serve the folder with any static web server. The page loads SheetJS 0.20.3 from the official SheetJS CDN to read uploaded workbooks and export the audit report.
+A browser-based tool for testing subject + description keyword rules against resolved-ticket exports.
 
 ## Workflow
 
-1. The 21 sample rules from the reference slides are loaded by default.
-2. Optionally upload a keyword-rule workbook to replace the built-in rules. The first worksheet must contain a `Type` column plus either:
-   - `Subject Keyword` and `Description Keyword` columns; or
-   - a `Keyword` column whose values use `subject keyword + description keyword`.
-3. Upload the resolved-ticket workbook. The first worksheet is used. Rows 1–8 are ignored, row 9 is the header row, and data begins on row 10. Required columns are `RequestID`, `Subject`, and `Description` (header matching is case-insensitive and ignores spaces/punctuation).
-4. Run the audit and review single matches, double classifications, 3+ classifications, and non-matches.
-5. Download the Excel report.
+1. Upload a keyword rules workbook or use the built-in sample rules.
+2. Upload a resolved-ticket workbook. The ticket export format uses row 9 as the header; rows 1–8 are ignored.
+3. Run the classification audit and review ticket-level matches, overlaps, and field-level near misses.
+4. Export the report workbook.
 
-## Matching behavior
+## Rule format
 
-A rule matches only when both conditions are true:
+A keyword rules workbook supports these columns:
 
-- The normalized ticket Subject contains that rule's Subject Keyword.
-- The normalized ticket Description contains that rule's Description Keyword.
+- `Type`
+- `Subject Keyword`
+- `Description Keyword`
+- `Exclude Subject Keyword` (optional)
+- `Exclude Description Keyword` (optional)
 
-Matching is case-insensitive, ignores differences in repeated whitespace, and uses substring/phrase matching. Each ticket can match more than one alert type; overlaps are intentionally retained and reported rather than hidden by rule order.
+Each row is one alternative rule pair. Repeat the same `Type` on multiple rows to add alternatives for one alert type. A pair matches only when its subject keyword is found in the ticket Subject AND its description keyword is found in the ticket Description. If an optional exclusion keyword is present in its specified field, that pair is suppressed.
 
-## Exported report sheets
+A ticket is counted once per alert type even when multiple alternative pairs for that type match. Double and 3+ classifications count distinct alert types, not the number of pairs hit.
 
-- **Summary** — ticket totals, match rates, classification counts, and rule-level counts.
-- **Ticket Classifications** — every source ticket with its classification result and matched pairs.
-- **Rule Performance** — matched, exclusive, overlapping, and coverage counts for each rule.
-- **Multiple Classifications** — all tickets matched by two or more rules.
-- **No Match** — all tickets not matched by any rule.
+Matching is case-insensitive and normalizes Unicode compatibility forms, zero-width characters, common whitespace, and punctuation before phrase matching. Original ticket text is retained in the exported report.
 
-Files are parsed and reports are generated in the user's browser. This static implementation does not transmit workbook contents to a server.
+## Built-in rules
+
+The sample rules have been adjusted against the committed July–September 2026 ticket extract. The starter set contains 21 alert types and 24 alternative keyword pairs. Rules with no evidence in that extract are retained but not broadened without sample support.
+
+## Report workbook
+
+The exported workbook contains:
+
+- **Summary** — overall results and per-alert-type coverage.
+- **Ticket Classifications** — every ticket, unique alert types, matched pairs, and field diagnostics.
+- **Rule Pair Diagnostics** — subject-only, description-only, complete-pair, and exclusion counts per pair.
+- **Rule Performance** — per-alert-type performance.
+- **Multiple Classifications** — tickets matching more than one distinct alert type.
+- **No Match** — tickets with no completed pair match and their near-miss diagnostics.
+
+Files are parsed and reports are generated in the user's browser. Workbook contents are not transmitted to a server.
