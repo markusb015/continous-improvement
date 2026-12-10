@@ -157,3 +157,20 @@ h2 { margin: 0; color: #f4f4f6; font-size: clamp(21px, 2.1vw, 30px); line-height
   .metric-card strong { font-size: 22px; }
   .metric-label { min-height: 24px; line-height: 1.3; }
 }
+
+
+/* Multi-pair classification and field-level diagnostics */
+.rules-table { min-width: 1000px; }
+.rules-table td:nth-child(2) { min-width: 390px; max-width: 590px; }
+.rules-table td:nth-child(3), .rules-table td:nth-child(4), .rules-table td:nth-child(5), .rules-table td:nth-child(6) { min-width: 88px; }
+.rule-pair-list { display: flex; flex-direction: column; gap: 9px; }
+.rule-pair-line { display: flex; flex-direction: column; gap: 3px; padding-left: 8px; border-left: 2px solid #3e73be; }
+.rule-pair-line strong { color: #d5dceb; font-size: 9px; font-weight: 650; overflow-wrap: anywhere; }
+.rule-pair-line small { color: #8f98a6; font-size: 8px; line-height: 1.45; }
+.rule-pair-line .rule-exclusion { color: #d7b477; }
+.ticket-results-table { min-width: 1300px; }
+.ticket-results-table td:nth-child(5) { min-width: 340px; max-width: 520px; }
+.ticket-results-table td:nth-child(6) { min-width: 300px; max-width: 430px; }
+.diagnostic-cell { display: flex; flex-direction: column; gap: 5px; color: #d2d2d9; font-size: 9px; }
+.diagnostic-cell small { color: #b7a4a6; font-size: 8px; line-height: 1.45; overflow-wrap: anywhere; }
+.diagnostic-cell > span { line-height: 1.45; }
