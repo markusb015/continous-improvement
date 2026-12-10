@@ -474,6 +474,40 @@
     return badge;
   }
 
+  function showDiagnosticTooltip(button) {
+    const tooltip = $("#diagnostic-tooltip");
+    if (!tooltip) return;
+    tooltip.textContent = button.dataset.diagnostics || "No field diagnostics available.";
+    tooltip.hidden = false;
+    button.setAttribute("aria-expanded", "true");
+    button.setAttribute("aria-describedby", "diagnostic-tooltip");
+
+    const rect = button.getBoundingClientRect();
+    const tooltipRect = tooltip.getBoundingClientRect();
+    const gutter = 12;
+    const left = Math.min(
+      Math.max(gutter, rect.right - tooltipRect.width),
+      Math.max(gutter, window.innerWidth - tooltipRect.width - gutter)
+    );
+    let top = rect.bottom + 8;
+    if (top + tooltipRect.height > window.innerHeight - gutter) {
+      top = rect.top - tooltipRect.height - 8;
+    }
+    top = Math.max(gutter, Math.min(top, window.innerHeight - tooltipRect.height - gutter));
+    tooltip.style.left = `${left}px`;
+    tooltip.style.top = `${top}px`;
+  }
+
+  function hideDiagnosticTooltip(button) {
+    const tooltip = $("#diagnostic-tooltip");
+    if (tooltip) tooltip.hidden = true;
+    if (button) {
+      button.setAttribute("aria-expanded", "false");
+      button.removeAttribute("aria-describedby");
+      button.dataset.pinned = "false";
+    }
+  }
+
   function renderTicketResults() {
     const filtered = getFilteredResults();
     const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
@@ -522,24 +556,41 @@
 
       const diagnosticCell = document.createElement("td");
       diagnosticCell.className = "diagnostic-cell";
-      const diagnosticMessage = document.createElement("span");
-      diagnosticMessage.textContent = result.fieldDiagnostics.message;
-      diagnosticCell.appendChild(diagnosticMessage);
+      const diagnosticLines = [result.fieldDiagnostics.message];
       if (result.fieldDiagnostics.subjectOnlyTypes.length) {
-        const subjectOnly = document.createElement("small");
-        subjectOnly.textContent = `Subject-only candidates: ${result.fieldDiagnostics.subjectOnlyTypes.join(", ")}`;
-        diagnosticCell.appendChild(subjectOnly);
+        diagnosticLines.push(`Subject-only candidates: ${result.fieldDiagnostics.subjectOnlyTypes.join(", ")}`);
       }
       if (result.fieldDiagnostics.descriptionOnlyTypes.length) {
-        const descriptionOnly = document.createElement("small");
-        descriptionOnly.textContent = `Description-only candidates: ${result.fieldDiagnostics.descriptionOnlyTypes.join(", ")}`;
-        diagnosticCell.appendChild(descriptionOnly);
+        diagnosticLines.push(`Description-only candidates: ${result.fieldDiagnostics.descriptionOnlyTypes.join(", ")}`);
       }
       if (result.fieldDiagnostics.excludedTypes.length) {
-        const excluded = document.createElement("small");
-        excluded.textContent = `Excluded by rule condition: ${result.fieldDiagnostics.excludedTypes.join(", ")}`;
-        diagnosticCell.appendChild(excluded);
+        diagnosticLines.push(`Excluded by rule condition: ${result.fieldDiagnostics.excludedTypes.join(", ")}`);
       }
+
+      const infoButton = document.createElement("button");
+      infoButton.type = "button";
+      infoButton.className = "diagnostic-info-button";
+      infoButton.textContent = "i";
+      infoButton.setAttribute("aria-label", `Field diagnostics for ticket ${result.requestId}`);
+      infoButton.setAttribute("aria-expanded", "false");
+      infoButton.dataset.diagnostics = diagnosticLines.join("\n");
+      infoButton.addEventListener("mouseenter", () => {
+        if (infoButton.dataset.pinned !== "true") showDiagnosticTooltip(infoButton);
+      });
+      infoButton.addEventListener("mouseleave", () => {
+        if (infoButton.dataset.pinned !== "true") hideDiagnosticTooltip(infoButton);
+      });
+      infoButton.addEventListener("focus", () => showDiagnosticTooltip(infoButton));
+      infoButton.addEventListener("blur", () => {
+        if (infoButton.dataset.pinned !== "true") hideDiagnosticTooltip(infoButton);
+      });
+      infoButton.addEventListener("click", () => {
+        const shouldPin = infoButton.dataset.pinned !== "true";
+        infoButton.dataset.pinned = String(shouldPin);
+        if (shouldPin) showDiagnosticTooltip(infoButton);
+        else hideDiagnosticTooltip(infoButton);
+      });
+      diagnosticCell.appendChild(infoButton);
       row.appendChild(diagnosticCell);
       elements.ticketResults.appendChild(row);
     });
