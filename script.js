@@ -840,9 +840,11 @@
   }
 
   function makeUniqueSheetName(value, usedNames) {
-    const base = String(value || "Alert Type")
-      .replace(/[\\\\/?*\\[\\]:]/g, " ")
-      .replace(/\\s+/g, " ")
+    const safeCharacters = Array.from(String(value || "Alert Type"))
+      .map((character) => ":\\/?*[]".includes(character) ? " " : character)
+      .join("");
+    const base = safeCharacters
+      .replace(/\s+/g, " ")
       .replace(/^'+|'+$/g, "")
       .trim()
       .slice(0, 31) || "Alert Type";
