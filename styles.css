@@ -497,3 +497,70 @@ h2 { font-size: clamp(25px, 2.3vw, 34px); }
   .rules-accordion-summary { align-items: flex-start; }
   .accordion-summary-actions { gap: 7px; }
 }
+
+
+/* Clickable Request ID and hover-only copy control */
+.ticket-results-table td.request-id-cell {
+  min-width: 112px;
+  width: 112px;
+  white-space: nowrap;
+  color: #76adff;
+  font-weight: 700;
+  vertical-align: middle;
+}
+.request-id-content {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 27px;
+  white-space: nowrap;
+}
+.request-id-link,
+.request-id-text {
+  color: #72aaff;
+  font-weight: 750;
+  text-decoration: underline;
+  text-decoration-color: #4779bd;
+  text-underline-offset: 3px;
+}
+.request-id-link:hover { color: #a9ceff; }
+.request-id-copy {
+  width: 25px;
+  height: 25px;
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: #9eaec4;
+  font-size: 17px;
+  line-height: 1;
+  opacity: 0;
+  pointer-events: none;
+  cursor: pointer;
+  transition: opacity .14s ease, background .14s ease, border-color .14s ease, color .14s ease;
+}
+.request-id-cell:hover .request-id-copy,
+.request-id-cell:focus-within .request-id-copy,
+.request-id-copy:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+.request-id-copy:hover,
+.request-id-copy:focus-visible {
+  border-color: #506987;
+  background: #23344b;
+  color: #e5f0ff;
+  outline: none;
+}
+.request-id-copy.copied {
+  border-color: #28644b;
+  background: #173828;
+  color: #8fe3b8;
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (hover: none) {
+  .request-id-copy { opacity: 1; pointer-events: auto; }
+}
