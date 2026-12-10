@@ -133,24 +133,32 @@
 
   function extractSite24x7Title(description) {
     const text = String(description ?? "");
-    const labelMatch = /Display\s*Name\s*/i.exec(text);
-    if (!labelMatch) return "";
+    const labelIndex = text.toLowerCase().indexOf("display name");
+    if (labelIndex < 0) return "";
 
-    const titleStart = labelMatch.index + labelMatch[0].length;
+    const titleStart = labelIndex + "display name".length;
     const remaining = text.slice(titleStart);
+    const lowered = remaining.toLowerCase();
     const terminators = [
-      /\bPing\s+Monitor\b/i,
-      /\bAzure\s+Resource\s+monitor\b/i,
-      /\bAzure\s+Monitor\b/i,
-      /\bMonitor\s+status\b/i,
-      /\bStatus\s+Change\s+Attributes\b/i
+      "ping monitor",
+      "azure resource monitor",
+      "azure monitor",
+      "monitor status",
+      "status change attributes"
     ];
     let titleEnd = remaining.length;
     terminators.forEach((marker) => {
-      const match = marker.exec(remaining);
-      if (match && match.index < titleEnd) titleEnd = match.index;
+      const index = lowered.indexOf(marker);
+      if (index >= 0 && index < titleEnd) titleEnd = index;
     });
-    return remaining.slice(0, titleEnd).replace(/[\r\n]+/g, " ").replace(/\s+/g, " ").trim();
+
+    return remaining.slice(0, titleEnd)
+      .replaceAll("\r", " ")
+      .replaceAll("\n", " ")
+      .split(" ")
+      .filter(Boolean)
+      .join(" ")
+      .trim();
   }
 
   function extractSite24x7Country(value) {
@@ -164,7 +172,8 @@
 
   function getSite24x7CountryMetadata(ticket, matches) {
     const site24x7TypeKey = normalizeText(SITE24X7_COUNTRY_CAPTURE_RULE.alertType);
-    const isSite24x7 = /^\s*\[Site24x7\]/i.test(String(ticket.subject ?? ""))
+    const subjectText = String(ticket.subject ?? "").trim().toLowerCase();
+    const isSite24x7 = subjectText.startsWith("[site24x7]")
       || matches.some((match) => match.typeKey === site24x7TypeKey);
     if (!isSite24x7) {
       return {
