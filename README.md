@@ -5,7 +5,7 @@ A browser-based tool for validating subject + description keyword rules against 
 ## Workflow
 
 1. Upload a resolved-ticket workbook.
-2. The application applies its built-in 25 alert types and 44 subject + description keyword pairs.
+2. The application applies its built-in 25 alert types and 47 subject + description keyword pairs.
 3. Run the classification audit and review ticket-level matches, overlaps, and field-level near misses.
 4. Export the report workbook.
 
@@ -19,7 +19,7 @@ Matching is case-insensitive and normalizes Unicode compatibility forms, zero-wi
 
 ## Rule tuning notes
 
-The current built-in set incorporates additional alert patterns found in the full resolved-ticket export and the separate `no match.xlsx` review set. These include interface utilization, firewall VPN/device alerts, disk and service alerts, DIP integration failures, Azure backup tiering, telephony, AP/switch availability, expanded Site24x7 patterns, and a Spanish-language restart message.
+The current built-in set incorporates additional alert patterns found in the full resolved-ticket export and the separate `no match.xlsx` review set. These include interface utilization, firewall VPN/device alerts, disk and service alerts, DIP integration failures, Azure backup tiering, telephony, AP/switch availability, expanded Site24x7 patterns, a Spanish-language restart message, Silver EdgeConnect/Silver Peak SD-WAN availability alternatives, and a degraded Azure Backup Failure email alternative.
 
 A generic network-device fallback was deliberately not added: testing it against the full resolved-ticket workbook created overlaps with more specific firewall/SDWAN classifications. Tickets that do not have a sufficiently specific pair remain unmatched rather than being force-classified.
 
