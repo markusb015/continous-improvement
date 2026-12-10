@@ -31,7 +31,7 @@
       <div>
         <p class="eyebrow">CLASSIFICATION VALIDATION</p>
         <h2>Test your alert keywords against real tickets.</h2>
-        <p class="intro-copy">Upload the keyword rules and a resolved-ticket workbook. Each alert type is assigned only when its subject keyword <strong>and</strong> description keyword both match.</p>
+        <p class="intro-copy">Upload keyword rules and resolved tickets. Each alert type can have multiple alternative keyword pairs; every pair still requires its subject keyword <strong>and</strong> description keyword to match the same ticket.</p>
       </div>
       <button class="button button-outline" id="download-template" type="button"><span aria-hidden="true">↓</span> Download rules template</button>
     </section>
@@ -42,13 +42,13 @@
           <div class="step-icon">01</div>
           <div>
             <h3>Keyword rules</h3>
-            <p>21 sample alert types are preloaded. Upload a workbook to replace them.</p>
+            <p>21 sample alert types are preloaded. Repeat a Type on multiple rows to add alternative subject + description pairs.</p>
           </div>
         </div>
         <label class="file-drop" for="rules-file" id="rules-drop">
           <span class="upload-icon" aria-hidden="true">⇧</span>
           <span class="file-action">Choose rules workbook</span>
-          <span class="file-hint">.xlsx or .xls · Type + Subject Keyword + Description Keyword</span>
+          <span class="file-hint">.xlsx or .xls · Add optional Exclude Subject / Exclude Description columns</span>
           <input id="rules-file" type="file" accept=".xlsx,.xls,.xlsm">
         </label>
         <div class="file-status"><span class="status-dot ready"></span><span id="rules-status">21 built-in rules loaded</span></div>
@@ -98,12 +98,12 @@
       <div class="results-layout">
         <section class="result-panel rules-panel">
           <div class="panel-heading">
-            <div><h3>Rule performance</h3><p>How often each subject + description pair matched.</p></div>
+            <div><h3>Rule performance</h3><p>Each alert type is counted once; alternatives show subject hits, description hits, and complete pair hits.</p></div>
             <span class="small-count" id="rule-count">21 rules</span>
           </div>
           <div class="table-scroll rules-scroll">
             <table class="data-table rules-table">
-              <thead><tr><th>Alert type</th><th>Subject keyword</th><th>Description keyword</th><th class="numeric">Matched</th><th class="numeric">Overlap</th><th class="numeric">Coverage</th></tr></thead>
+              <thead><tr><th>Alert type</th><th>Alternative keyword pairs and field diagnostics</th><th class="numeric">Matched tickets</th><th class="numeric">Pairs used</th><th class="numeric">Overlap</th><th class="numeric">Coverage</th></tr></thead>
               <tbody id="rule-results"></tbody>
             </table>
           </div>
@@ -126,7 +126,7 @@
           </div>
           <div class="table-scroll ticket-scroll">
             <table class="data-table ticket-results-table">
-              <thead><tr><th>Request ID</th><th>Subject</th><th>Technician</th><th>Result</th><th>Matched alert type(s) and keywords</th></tr></thead>
+              <thead><tr><th>Request ID</th><th>Subject</th><th>Technician</th><th>Result</th><th>Matched alert type(s) and keywords</th><th>Field diagnostics</th></tr></thead>
               <tbody id="ticket-results"></tbody>
             </table>
             <div class="empty-state" id="empty-results" hidden>No tickets found for this filter.</div>
