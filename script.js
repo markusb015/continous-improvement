@@ -6,18 +6,21 @@
     { type: "Memory alert", subjectKeyword: "OPM Infra Alerts", descriptionKeyword: "Memory Utilization" },
     { type: "Disk alert", subjectKeyword: "OPM Infra Alerts", descriptionKeyword: "Server Free Disk Space" },
     { type: "Partition Alert", subjectKeyword: "OPM Infra Alerts", descriptionKeyword: "Partition Details" },
-    { type: "Server Availability", subjectKeyword: "OPM Availability Alerts", descriptionKeyword: "Server Probable device failure" },
+    { type: "Server Availability", subjectKeyword: "OPM Availability Alerts", descriptionKeyword: "Probable device failure" },
     { type: "Firewall Availability", subjectKeyword: "OPM Network Availability", descriptionKeyword: "Firewall Probable device failure" },
+    { type: "Firewall Availability", subjectKeyword: "OPM Availability Network Devices", descriptionKeyword: "Category: Firewall" },
+    { type: "Firewall Availability", subjectKeyword: "OPM Network Availability Devices", descriptionKeyword: "Category: Firewall" },
     { type: "SDWAN Availability", subjectKeyword: "OPM Network Infrastructure Devices", descriptionKeyword: "Category: SDWAN" },
-    { type: "Interface Availability", subjectKeyword: "OPM Interface Network Devices", descriptionKeyword: "Interface util threshold violated" },
+    { type: "SDWAN Availability", subjectKeyword: "OPM Availability Network Devices", descriptionKeyword: "Category: SDWAN" },
+    { type: "Interface Availability", subjectKeyword: "OPM Interface Network Devices", descriptionKeyword: "util threshold violated" },
     { type: "Service Down", subjectKeyword: "OPM Infra Alerts: Service Down", descriptionKeyword: "Windows NT Service" },
     { type: "License Activation", subjectKeyword: "OPM Infra Alerts", descriptionKeyword: "License Activation" },
     { type: "Server Restart", subjectKeyword: "OPM Availability Alerts", descriptionKeyword: "initiated the restart of computer" },
-    { type: "Server Shutdown", subjectKeyword: "OPM Availability Alerts", descriptionKeyword: "Shutdown" },
-    { type: "Site24x7 Alert", subjectKeyword: "[Site24x7]", descriptionKeyword: "Monitor status Down" },
-    { type: "Azure Delete Backup Data", subjectKeyword: "Azure Monitor Alert", descriptionKeyword: "Delete Backup Data" },
-    { type: "Azure Backup Failure", subjectKeyword: "Azure Monitor Alert", descriptionKeyword: "Backup Failure" },
-    { type: "Azure Replication Health", subjectKeyword: "Azure Monitor Alert", descriptionKeyword: "Replication health changed to Critical" },
+    { type: "Server Shutdown", subjectKeyword: "OPM Availability Alerts", descriptionKeyword: "Shutdown", excludeDescriptionKeyword: "initiated the restart of computer" },
+    { type: "Site24x7 Alert", subjectKeyword: "[Site24x7]", descriptionKeyword: "Monitor statusDown" },
+    { type: "Azure Delete Backup Data", subjectKeyword: "Delete Backup Data", descriptionKeyword: "Azure Monitor Alert" },
+    { type: "Azure Backup Failure", subjectKeyword: "Backup Failure", descriptionKeyword: "Azure Monitor Alert" },
+    { type: "Azure Replication Health", subjectKeyword: "Replication health changed to Critical", descriptionKeyword: "Azure Monitor Alert" },
     { type: "DIP Failure", subjectKeyword: "[PROD] Integration failure alert", descriptionKeyword: "Failed executions" },
     { type: "DIP Gone Silent – Proxy", subjectKeyword: "[PROD] ALERT: proxy", descriptionKeyword: "has not returned a response" },
     { type: "DIP Gone Silent", subjectKeyword: "[PROD] ALERT", descriptionKeyword: "has gone silent" },
@@ -72,9 +75,37 @@
       .trim();
   }
 
-  function normalizeHeader(value) {
-    return normalizeText(value).replace(/[^a-z0-9]/g, "");
+  function normalizeForMatch(value) {
+    return String(value ?? "")
+      .normalize("NFKC")
+      .replace(/[\\u200B-\\u200D\\uFEFF\\u00AD]/g, "")
+      .replace(/[\\u00A0\\u1680\\u2000-\\u200A\\u202F\\u205F\\u3000]/g, " ")
+      .toLocaleLowerCase()
+      .replace(/[^\\p{L}\\p{N}]+/gu, " ")
+      .replace(/\\s+/g, " ")
+      .trim();
   }
+
+  function containsKeyword(text, keyword) {
+    const normalizedKeyword = normalizeForMatch(keyword);
+    return Boolean(normalizedKeyword) && normalizeForMatch(text).includes(normalizedKeyword);
+  }
+
+  function getRuleGroups(rules) {
+    const groups = new Map();
+    rules.forEach((rule, ruleIndex) => {
+      const key = normalizeText(rule.type);
+      if (!groups.has(key)) groups.set(key, { key, type: rule.type, alternatives: [] });
+      groups.get(key).alternatives.push({ ...rule, ruleIndex });
+    });
+    return [...groups.values()];
+  }
+
+  function getUniqueTypeNames(rules) {
+    return [...new Set(rules.map((rule) => rule.type))];
+  }
+
+  function normalizeHeader(value) {
 
   function cellText(value) {
     if (value === null || value === undefined) return "";
@@ -182,8 +213,10 @@
       const subjectIndex = findHeaderIndex(headerMap, ["Subject Keyword", "Subject Filter", "Subject Term"]);
       const descriptionIndex = findHeaderIndex(headerMap, ["Description Keyword", "Description Filter", "Description Term"]);
       const combinedIndex = findHeaderIndex(headerMap, ["Keyword", "Keywords", "Keyword Pair", "Filter Keywords"]);
+      const excludeSubjectIndex = findHeaderIndex(headerMap, ["Exclude Subject Keyword", "Subject Exclusion", "Exclude Subject"]);
+      const excludeDescriptionIndex = findHeaderIndex(headerMap, ["Exclude Description Keyword", "Description Exclusion", "Exclude Description"]);
       if (typeIndex >= 0 && ((subjectIndex >= 0 && descriptionIndex >= 0) || combinedIndex >= 0)) {
-        headerInfo = { rowIndex, typeIndex, subjectIndex, descriptionIndex, combinedIndex };
+        headerInfo = { rowIndex, typeIndex, subjectIndex, descriptionIndex, combinedIndex, excludeSubjectIndex, excludeDescriptionIndex };
         break;
       }
     }
@@ -213,15 +246,29 @@
         }
       }
 
+      const excludeSubjectKeyword = headerInfo.excludeSubjectIndex >= 0
+        ? cellText(row[headerInfo.excludeSubjectIndex]) : "";
+      const excludeDescriptionKeyword = headerInfo.excludeDescriptionIndex >= 0
+        ? cellText(row[headerInfo.excludeDescriptionIndex]) : "";
+
       if (!type || !subjectKeyword || !descriptionKeyword) {
         invalidRows.push(index + 1);
         continue;
       }
 
-      const uniqueKey = [normalizeText(type), normalizeText(subjectKeyword), normalizeText(descriptionKeyword)].join("||");
+      const uniqueKey = [
+        normalizeText(type),
+        normalizeForMatch(subjectKeyword),
+        normalizeForMatch(descriptionKeyword),
+        normalizeForMatch(excludeSubjectKeyword),
+        normalizeForMatch(excludeDescriptionKeyword)
+      ].join("||");
       if (seen.has(uniqueKey)) continue;
       seen.add(uniqueKey);
-      parsedRules.push({ type, subjectKeyword, descriptionKeyword });
+      parsedRules.push({
+        type, subjectKeyword, descriptionKeyword,
+        excludeSubjectKeyword, excludeDescriptionKeyword
+      });
     }
 
     if (!parsedRules.length) {
@@ -252,11 +299,12 @@
       const parsed = parseRulesWorkbook(workbook);
       state.rules = parsed.rules;
       state.ruleFileName = file.name;
-      elements.rulesStatus.textContent = `${parsed.rules.length} rules loaded from ${file.name}${parsed.invalidRows.length ? ` · ${parsed.invalidRows.length} invalid row(s) skipped` : ""}`;
+      const typeCount = getRuleGroups(parsed.rules).length;
+      elements.rulesStatus.textContent = `${typeCount} alert type(s) · ${parsed.rules.length} keyword pair(s) loaded from ${file.name}${parsed.invalidRows.length ? ` · ${parsed.invalidRows.length} invalid row(s) skipped` : ""}`;
       elements.rulesDot.classList.add("ready");
       updateRunButton();
       if (state.hasReport) showToast("Rules updated. Run the audit again to refresh the report.");
-      else showToast(`${parsed.rules.length} keyword rules loaded.`);
+      else showToast(`${typeCount} alert types and ${parsed.rules.length} keyword pairs loaded.`);
     } catch (error) {
       elements.rulesStatus.textContent = error.message;
       elements.rulesDot.classList.add("error");
@@ -293,16 +341,60 @@
 
   function classifyTickets(tickets, rules) {
     return tickets.map((ticket) => {
-      const normalizedSubject = normalizeText(ticket.subject);
-      const normalizedDescription = normalizeText(ticket.description);
-      const matches = [];
+      const normalizedSubject = normalizeForMatch(ticket.subject);
+      const normalizedDescription = normalizeForMatch(ticket.description);
+      const matchedRuleIndexes = [];
+      const subjectMatchedRuleIndexes = [];
+      const descriptionMatchedRuleIndexes = [];
+      const excludedRuleIndexes = [];
+      const subjectOnlyPairs = [];
+      const descriptionOnlyPairs = [];
+      const matchedPairs = [];
+
       rules.forEach((rule, ruleIndex) => {
-        const subjectMatches = normalizedSubject.includes(normalizeText(rule.subjectKeyword));
-        const descriptionMatches = normalizedDescription.includes(normalizeText(rule.descriptionKeyword));
+        const subjectKeyword = normalizeForMatch(rule.subjectKeyword);
+        const descriptionKeyword = normalizeForMatch(rule.descriptionKeyword);
+        const subjectMatches = Boolean(subjectKeyword) && normalizedSubject.includes(subjectKeyword);
+        const descriptionMatches = Boolean(descriptionKeyword) && normalizedDescription.includes(descriptionKeyword);
+        const excludedBySubject = Boolean(normalizeForMatch(rule.excludeSubjectKeyword))
+          && normalizedSubject.includes(normalizeForMatch(rule.excludeSubjectKeyword));
+        const excludedByDescription = Boolean(normalizeForMatch(rule.excludeDescriptionKeyword))
+          && normalizedDescription.includes(normalizeForMatch(rule.excludeDescriptionKeyword));
+
+        if (subjectMatches) subjectMatchedRuleIndexes.push(ruleIndex);
+        if (descriptionMatches) descriptionMatchedRuleIndexes.push(ruleIndex);
+
+        if (subjectMatches && descriptionMatches && (excludedBySubject || excludedByDescription)) {
+          excludedRuleIndexes.push(ruleIndex);
+          return;
+        }
         if (subjectMatches && descriptionMatches) {
-          matches.push({ ...rule, ruleIndex });
+          matchedRuleIndexes.push(ruleIndex);
+          matchedPairs.push({ ...rule, ruleIndex });
+        } else if (subjectMatches) {
+          subjectOnlyPairs.push({ ...rule, ruleIndex });
+        } else if (descriptionMatches) {
+          descriptionOnlyPairs.push({ ...rule, ruleIndex });
         }
       });
+
+      const matchesByType = new Map();
+      matchedPairs.forEach((pair) => {
+        const typeKey = normalizeText(pair.type);
+        if (!matchesByType.has(typeKey)) {
+          matchesByType.set(typeKey, { type: pair.type, typeKey, matchedPairs: [] });
+        }
+        matchesByType.get(typeKey).matchedPairs.push(pair);
+      });
+      const matches = [...matchesByType.values()];
+
+      const uniqueTypes = (pairs) => [...new Set(pairs.map((pair) => pair.type))];
+      const fieldDiagnostics = {
+        subjectOnlyTypes: uniqueTypes(subjectOnlyPairs),
+        descriptionOnlyTypes: uniqueTypes(descriptionOnlyPairs),
+        excludedTypes: uniqueTypes(excludedRuleIndexes.map((ruleIndex) => rules[ruleIndex])),
+        message: ""
+      };
 
       let resultKey = "unmatched";
       let resultLabel = "No match";
@@ -317,7 +409,34 @@
         resultLabel = "3+ classifications";
       }
 
-      return { ...ticket, matches, resultKey, resultLabel };
+      if (matches.length) {
+        fieldDiagnostics.message = `${matchedPairs.length} keyword pair(s) matched across ${matches.length} unique alert type(s).`;
+      } else if (excludedRuleIndexes.length) {
+        fieldDiagnostics.message = "Both keywords matched, but an exclusion keyword prevented classification.";
+      } else if (subjectOnlyPairs.length && descriptionOnlyPairs.length) {
+        fieldDiagnostics.message = "Subject and description keywords were found, but not together in the same rule pair.";
+      } else if (subjectOnlyPairs.length) {
+        fieldDiagnostics.message = "Subject keyword found; its paired description keyword was not found.";
+      } else if (descriptionOnlyPairs.length) {
+        fieldDiagnostics.message = "Description keyword found; its paired subject keyword was not found.";
+      } else {
+        fieldDiagnostics.message = "No configured subject or description keywords were found.";
+      }
+
+      return {
+        ...ticket,
+        matches,
+        matchedPairs,
+        matchedRuleIndexes,
+        subjectMatchedRuleIndexes,
+        descriptionMatchedRuleIndexes,
+        excludedRuleIndexes,
+        subjectOnlyPairs,
+        descriptionOnlyPairs,
+        fieldDiagnostics,
+        resultKey,
+        resultLabel
+      };
     });
   }
 
@@ -330,15 +449,26 @@
   }
 
   function calculateRulePerformance(results, rules) {
-    return rules.map((rule, ruleIndex) => {
-      const hits = results.filter((result) => result.matches.some((match) => match.ruleIndex === ruleIndex));
+    return getRuleGroups(rules).map((group) => {
+      const hits = results.filter((result) => result.matches.some((match) => match.typeKey === group.key));
       const overlap = hits.filter((result) => result.matches.length > 1).length;
+      const alternatives = group.alternatives.map((rule) => {
+        const ruleIndex = rule.ruleIndex;
+        const subjectHits = results.filter((result) => result.subjectMatchedRuleIndexes.includes(ruleIndex)).length;
+        const descriptionHits = results.filter((result) => result.descriptionMatchedRuleIndexes.includes(ruleIndex)).length;
+        const matched = results.filter((result) => result.matchedRuleIndexes.includes(ruleIndex)).length;
+        const excluded = results.filter((result) => result.excludedRuleIndexes.includes(ruleIndex)).length;
+        return { ...rule, subjectHits, descriptionHits, matched, excluded };
+      });
       return {
-        ...rule,
+        type: group.type,
+        key: group.key,
         matched: hits.length,
         exclusive: hits.length - overlap,
         overlap,
-        coverage: results.length ? (hits.length / results.length) * 100 : 0
+        coverage: results.length ? (hits.length / results.length) * 100 : 0,
+        alternatives,
+        pairsUsed: alternatives.filter((pair) => pair.matched > 0).length
       };
     });
   }
@@ -349,14 +479,15 @@
 
   function renderSummary() {
     const metrics = getMetrics(state.results);
+    const typeCount = getRuleGroups(state.rules).length;
     setText("#metric-total", metrics.total.toLocaleString());
     setText("#metric-single", metrics.single.toLocaleString());
     setText("#metric-double", metrics.double.toLocaleString());
     setText("#metric-multiple", metrics.multiple.toLocaleString());
     setText("#metric-unmatched", metrics.unmatched.toLocaleString());
-    setText("#rule-count", `${state.rules.length} rules`);
+    setText("#rule-count", `${typeCount} types · ${state.rules.length} pairs`);
     setText("#ticket-count", `${metrics.total.toLocaleString()} tickets`);
-    setText("#report-meta", `${state.ticketFileName} · ${state.rules.length} rules · ${new Date().toLocaleString()}`);
+    setText("#report-meta", `${state.ticketFileName} · ${typeCount} alert types / ${state.rules.length} keyword pairs · ${new Date().toLocaleString()}`);
     setText("#count-all", metrics.total.toLocaleString());
     setText("#count-single", metrics.single.toLocaleString());
     setText("#count-double", metrics.double.toLocaleString());
@@ -375,13 +506,34 @@
   function renderRulePerformance() {
     const performance = calculateRulePerformance(state.results, state.rules);
     elements.ruleResults.replaceChildren();
-    performance.forEach((rule) => {
+    performance.forEach((group) => {
       const row = document.createElement("tr");
-      createCell(row, rule.type);
-      createCell(row, rule.subjectKeyword);
-      createCell(row, rule.descriptionKeyword);
-      createCell(row, rule.matched.toLocaleString(), "numeric");
-      createCell(row, rule.overlap.toLocaleString(), "numeric");
+      createCell(row, group.type);
+
+      const pairsCell = document.createElement("td");
+      const pairList = document.createElement("div");
+      pairList.className = "rule-pair-list";
+      group.alternatives.forEach((pair, index) => {
+        const item = document.createElement("div");
+        item.className = "rule-pair-line";
+        const phrase = document.createElement("strong");
+        phrase.textContent = `S: “${pair.subjectKeyword}” + D: “${pair.descriptionKeyword}”`;
+        const counts = document.createElement("small");
+        counts.textContent = `Subject hits ${pair.subjectHits.toLocaleString()} · Description hits ${pair.descriptionHits.toLocaleString()} · Both ${pair.matched.toLocaleString()}${pair.excluded ? ` · Excluded ${pair.excluded}` : ""}`;
+        item.append(phrase, counts);
+        if (pair.excludeSubjectKeyword || pair.excludeDescriptionKeyword) {
+          const exclude = document.createElement("small");
+          exclude.className = "rule-exclusion";
+          exclude.textContent = `Exclude: ${[pair.excludeSubjectKeyword, pair.excludeDescriptionKeyword].filter(Boolean).join(" / ")}`;
+          item.appendChild(exclude);
+        }
+        pairList.appendChild(item);
+      });
+      pairsCell.appendChild(pairList);
+      row.appendChild(pairsCell);
+      createCell(row, group.matched.toLocaleString(), "numeric");
+      createCell(row, `${group.pairsUsed}/${group.alternatives.length}`, "numeric");
+      createCell(row, group.overlap.toLocaleString(), "numeric");
 
       const coverageCell = document.createElement("td");
       coverageCell.className = "numeric";
@@ -389,10 +541,10 @@
       track.className = "coverage-track";
       const fill = document.createElement("span");
       fill.className = "coverage-fill";
-      fill.style.width = `${Math.min(100, rule.coverage)}%`;
+      fill.style.width = `${Math.min(100, group.coverage)}%`;
       track.appendChild(fill);
       const percentage = document.createElement("span");
-      percentage.textContent = `${rule.coverage.toFixed(1)}%`;
+      percentage.textContent = `${group.coverage.toFixed(1)}%`;
       coverageCell.append(track, percentage);
       row.appendChild(coverageCell);
       elements.ruleResults.appendChild(row);
@@ -405,13 +557,19 @@
       const filterMatches = state.activeFilter === "all" || result.resultKey === state.activeFilter;
       if (!filterMatches) return false;
       if (!query) return true;
+      const diagnosticTerms = [
+        result.fieldDiagnostics.message,
+        ...result.fieldDiagnostics.subjectOnlyTypes,
+        ...result.fieldDiagnostics.descriptionOnlyTypes,
+        ...result.fieldDiagnostics.excludedTypes
+      ];
+      const pairTerms = result.matchedPairs.flatMap((pair) => [
+        pair.type, pair.subjectKeyword, pair.descriptionKeyword,
+        pair.excludeSubjectKeyword, pair.excludeDescriptionKeyword
+      ]);
       const haystack = normalizeText([
-        result.requestId,
-        result.subject,
-        result.description,
-        result.technician,
-        result.resultLabel,
-        ...result.matches.flatMap((match) => [match.type, match.subjectKeyword, match.descriptionKeyword])
+        result.requestId, result.subject, result.description, result.technician,
+        result.resultLabel, ...pairTerms, ...diagnosticTerms
       ].join(" "));
       return haystack.includes(query);
     });
@@ -452,19 +610,44 @@
           item.className = "match-item";
           const name = document.createElement("strong");
           name.textContent = match.type;
-          const terms = document.createElement("small");
-          terms.textContent = `Subject: “${match.subjectKeyword}”  +  Description: “${match.descriptionKeyword}”`;
-          item.append(name, terms);
+          item.appendChild(name);
+          match.matchedPairs.forEach((pair) => {
+            const terms = document.createElement("small");
+            terms.textContent = `Subject: “${pair.subjectKeyword}” + Description: “${pair.descriptionKeyword}”`;
+            item.appendChild(terms);
+          });
           matchList.appendChild(item);
         });
         matchCell.appendChild(matchList);
       } else {
         const noMatch = document.createElement("span");
         noMatch.className = "no-match-text";
-        noMatch.textContent = "No rule matched both the subject and description keywords.";
+        noMatch.textContent = "No complete subject + description pair matched.";
         matchCell.appendChild(noMatch);
       }
       row.appendChild(matchCell);
+
+      const diagnosticCell = document.createElement("td");
+      diagnosticCell.className = "diagnostic-cell";
+      const diagnosticMessage = document.createElement("span");
+      diagnosticMessage.textContent = result.fieldDiagnostics.message;
+      diagnosticCell.appendChild(diagnosticMessage);
+      if (result.fieldDiagnostics.subjectOnlyTypes.length) {
+        const subjectOnly = document.createElement("small");
+        subjectOnly.textContent = `Subject-only candidates: ${result.fieldDiagnostics.subjectOnlyTypes.join(", ")}`;
+        diagnosticCell.appendChild(subjectOnly);
+      }
+      if (result.fieldDiagnostics.descriptionOnlyTypes.length) {
+        const descriptionOnly = document.createElement("small");
+        descriptionOnly.textContent = `Description-only candidates: ${result.fieldDiagnostics.descriptionOnlyTypes.join(", ")}`;
+        diagnosticCell.appendChild(descriptionOnly);
+      }
+      if (result.fieldDiagnostics.excludedTypes.length) {
+        const excluded = document.createElement("small");
+        excluded.textContent = `Excluded by rule condition: ${result.fieldDiagnostics.excludedTypes.join(", ")}`;
+        diagnosticCell.appendChild(excluded);
+      }
+      row.appendChild(diagnosticCell);
       elements.ticketResults.appendChild(row);
     });
 
@@ -496,14 +679,15 @@
     const rulePerformance = calculateRulePerformance(state.results, state.rules);
     const matchRate = metrics.total ? ((metrics.total - metrics.unmatched) / metrics.total) * 100 : 0;
     const stamp = new Date().toLocaleString();
-
     const workbook = XLSX.utils.book_new();
+
     const summaryRows = [
       ["Ticket Audit – Classification Report"],
       ["Source workbook", state.ticketFileName],
       ["Rules workbook", state.ruleFileName],
       ["Generated", stamp],
-      ["Rule logic", "Subject contains Subject Keyword AND Description contains Description Keyword (case-insensitive)."],
+      ["Rule logic", "Each alternative pair requires Subject keyword AND Description keyword. Repeated alert types are OR alternatives and count once per ticket."],
+      ["Text matching", "Case-insensitive Unicode normalization; invisible characters and punctuation are normalized before phrase matching."],
       ["Ticket workbook parsing", "Rows 1–8 ignored; row 9 used as header; ticket data starts on row 10."],
       [],
       ["Classification result", "Ticket count", "% of all tickets"],
@@ -514,65 +698,77 @@
       ["No match", metrics.unmatched, metrics.total ? `${(metrics.unmatched / metrics.total * 100).toFixed(1)}%` : "0.0%"],
       ["Tickets matched at least once", metrics.total - metrics.unmatched, `${matchRate.toFixed(1)}%`],
       [],
-      ["Alert type", "Subject keyword", "Description keyword", "Matched tickets", "Exclusive matches", "Overlapping matches", "Coverage"]
+      ["Alert type", "Alternative pairs", "Matched tickets", "Pairs used", "Overlapping tickets", "Coverage"]
     ];
-    rulePerformance.forEach((rule) => summaryRows.push([
-      rule.type, rule.subjectKeyword, rule.descriptionKeyword, rule.matched,
-      rule.exclusive, rule.overlap, `${rule.coverage.toFixed(1)}%`
+    rulePerformance.forEach((group) => summaryRows.push([
+      group.type,
+      group.alternatives.map((pair) => `Subject: ${pair.subjectKeyword} + Description: ${pair.descriptionKeyword}`).join(" OR "),
+      group.matched, `${group.pairsUsed}/${group.alternatives.length}`,
+      group.overlap, `${group.coverage.toFixed(1)}%`
     ]));
     const summarySheet = XLSX.utils.aoa_to_sheet(summaryRows);
-    summarySheet["!cols"] = [{ wch: 31 }, { wch: 45 }, { wch: 55 }, { wch: 17 }, { wch: 17 }, { wch: 20 }, { wch: 14 }];
+    summarySheet["!cols"] = [{ wch: 31 }, { wch: 76 }, { wch: 17 }, { wch: 14 }, { wch: 20 }, { wch: 14 }];
     XLSX.utils.book_append_sheet(workbook, summarySheet, "Summary");
 
     const originalHeaders = state.tickets[0]?.headers || [];
-    const outputHeaders = [
-      ...originalHeaders,
-      "Classification Count",
-      "Classification Result",
-      "Classified Alert Types",
-      "Matched Keyword Pairs"
+    const diagnosticColumns = [
+      "Classification Count", "Classification Result", "Classified Alert Types",
+      "Matched Keyword Pairs", "Subject-only Alert Type Candidates",
+      "Description-only Alert Type Candidates", "Field Diagnostic"
     ];
-    const ticketRows = state.results.map((result) => [
+    const outputHeaders = [...originalHeaders, ...diagnosticColumns];
+    const matchedPairText = (result) => result.matchedPairs.map((pair) =>
+      `${pair.type}: ${pair.subjectKeyword} + ${pair.descriptionKeyword}`
+    ).join(" | ");
+    const toDetailRow = (result) => [
       ...result.values,
       result.matches.length,
       result.resultLabel,
       result.matches.map((match) => match.type).join(" | "),
-      result.matches.map((match) => `${match.subjectKeyword} + ${match.descriptionKeyword}`).join(" | ")
-    ]);
+      matchedPairText(result),
+      result.fieldDiagnostics.subjectOnlyTypes.join(" | "),
+      result.fieldDiagnostics.descriptionOnlyTypes.join(" | "),
+      result.fieldDiagnostics.message
+    ];
+    const ticketRows = state.results.map(toDetailRow);
     const classificationSheet = XLSX.utils.aoa_to_sheet([outputHeaders, ...ticketRows]);
     classificationSheet["!cols"] = outputHeaders.map((header, index) => {
       const width = Math.max(String(header).length + 3, ...ticketRows.slice(0, 100).map((row) => String(row[index] ?? "").length + 2));
-      return { wch: Math.min(55, Math.max(13, width)) };
+      return { wch: Math.min(60, Math.max(13, width)) };
     });
     if (outputHeaders.length) classificationSheet["!autofilter"] = { ref: `A1:${XLSX.utils.encode_col(outputHeaders.length - 1)}${ticketRows.length + 1}` };
     XLSX.utils.book_append_sheet(workbook, classificationSheet, "Ticket Classifications");
 
-    const performanceHeaders = ["Alert Type", "Subject Keyword", "Description Keyword", "Tickets Matched", "Exclusive Matches", "Overlapping Matches", "Coverage"];
-    const performanceRows = rulePerformance.map((rule) => [rule.type, rule.subjectKeyword, rule.descriptionKeyword, rule.matched, rule.exclusive, rule.overlap, `${rule.coverage.toFixed(1)}%`]);
+    const pairHeaders = [
+      "Alert Type", "Subject Keyword", "Description Keyword",
+      "Exclude Subject Keyword", "Exclude Description Keyword",
+      "Subject-field hits", "Description-field hits", "Both fields matched",
+      "Excluded after both matched"
+    ];
+    const pairRows = rulePerformance.flatMap((group) => group.alternatives.map((pair) => [
+      group.type, pair.subjectKeyword, pair.descriptionKeyword,
+      pair.excludeSubjectKeyword || "", pair.excludeDescriptionKeyword || "",
+      pair.subjectHits, pair.descriptionHits, pair.matched, pair.excluded
+    ]));
+    const pairSheet = XLSX.utils.aoa_to_sheet([pairHeaders, ...pairRows]);
+    pairSheet["!cols"] = [{ wch: 30 }, { wch: 42 }, { wch: 48 }, { wch: 32 }, { wch: 40 }, { wch: 17 }, { wch: 20 }, { wch: 18 }, { wch: 22 }];
+    pairSheet["!autofilter"] = { ref: `A1:I${pairRows.length + 1}` };
+    XLSX.utils.book_append_sheet(workbook, pairSheet, "Rule Pair Diagnostics");
+
+    const performanceHeaders = ["Alert Type", "Alternative Pairs", "Tickets Matched", "Pairs Used", "Exclusive Matches", "Overlapping Matches", "Coverage"];
+    const performanceRows = rulePerformance.map((group) => [
+      group.type, group.alternatives.length, group.matched, `${group.pairsUsed}/${group.alternatives.length}`,
+      group.exclusive, group.overlap, `${group.coverage.toFixed(1)}%`
+    ]);
     const performanceSheet = XLSX.utils.aoa_to_sheet([performanceHeaders, ...performanceRows]);
-    performanceSheet["!cols"] = [{ wch: 30 }, { wch: 42 }, { wch: 52 }, { wch: 17 }, { wch: 17 }, { wch: 20 }, { wch: 14 }];
+    performanceSheet["!cols"] = [{ wch: 30 }, { wch: 17 }, { wch: 17 }, { wch: 14 }, { wch: 17 }, { wch: 20 }, { wch: 14 }];
     performanceSheet["!autofilter"] = { ref: `A1:G${performanceRows.length + 1}` };
     XLSX.utils.book_append_sheet(workbook, performanceSheet, "Rule Performance");
 
-    const supplementalHeaders = [
-      ...originalHeaders,
-      "Classification Count",
-      "Classified Alert Types",
-      "Matched Keyword Pairs"
-    ];
-    const toSupplementalRow = (result) => [
-      ...result.values,
-      result.matches.length,
-      result.matches.map((match) => match.type).join(" | "),
-      result.matches.map((match) => `${match.subjectKeyword} + ${match.descriptionKeyword}`).join(" | ")
-    ];
-    const multipleRows = state.results.filter((result) => result.matches.length > 1).map(toSupplementalRow);
-    const noMatchRows = state.results.filter((result) => result.matches.length === 0).map((result) => [
-      ...result.values, 0, "No rule matched both the subject and description keywords."
-    ]);
-    const multipleSheet = XLSX.utils.aoa_to_sheet([supplementalHeaders, ...multipleRows]);
-    const noMatchHeaders = [...originalHeaders, "Classification Count", "Reason"];
-    const noMatchSheet = XLSX.utils.aoa_to_sheet([noMatchHeaders, ...noMatchRows]);
+    const multipleRows = state.results.filter((result) => result.matches.length > 1).map(toDetailRow);
+    const noMatchRows = state.results.filter((result) => result.matches.length === 0).map(toDetailRow);
+    const multipleSheet = XLSX.utils.aoa_to_sheet([outputHeaders, ...multipleRows]);
+    const noMatchSheet = XLSX.utils.aoa_to_sheet([outputHeaders, ...noMatchRows]);
     XLSX.utils.book_append_sheet(workbook, multipleSheet, "Multiple Classifications");
     XLSX.utils.book_append_sheet(workbook, noMatchSheet, "No Match");
     return workbook;
@@ -584,16 +780,19 @@
       return;
     }
     const rows = [
-      ["Type", "Subject Keyword", "Description Keyword"],
-      ...DEFAULT_RULES.map((rule) => [rule.type, rule.subjectKeyword, rule.descriptionKeyword])
+      ["Type", "Subject Keyword", "Description Keyword", "Exclude Subject Keyword", "Exclude Description Keyword"],
+      ...DEFAULT_RULES.map((rule) => [
+        rule.type, rule.subjectKeyword, rule.descriptionKeyword,
+        rule.excludeSubjectKeyword || "", rule.excludeDescriptionKeyword || ""
+      ])
     ];
     const workbook = XLSX.utils.book_new();
     const worksheet = XLSX.utils.aoa_to_sheet(rows);
-    worksheet["!cols"] = [{ wch: 32 }, { wch: 44 }, { wch: 55 }];
-    worksheet["!autofilter"] = { ref: `A1:C${rows.length}` };
+    worksheet["!cols"] = [{ wch: 32 }, { wch: 44 }, { wch: 55 }, { wch: 36 }, { wch: 42 }];
+    worksheet["!autofilter"] = { ref: `A1:E${rows.length}` };
     XLSX.utils.book_append_sheet(workbook, worksheet, "Keyword Rules");
     XLSX.writeFile(workbook, "Ticket_Audit_Keyword_Rules_Template.xlsx");
-    showToast("Downloaded the 21-rule keyword template.");
+    showToast(`Downloaded ${getRuleGroups(DEFAULT_RULES).length} alert types across ${DEFAULT_RULES.length} alternative keyword pairs.`);
   }
 
   function downloadReport() {
@@ -616,14 +815,14 @@
     elements.rulesFile.value = "";
     elements.ticketsFile.value = "";
     elements.resultSearch.value = "";
-    elements.rulesStatus.textContent = `${DEFAULT_RULES.length} built-in rules loaded`;
+    elements.rulesStatus.textContent = `${getRuleGroups(DEFAULT_RULES).length} built-in alert types · ${DEFAULT_RULES.length} keyword pairs loaded`;
     elements.rulesDot.classList.remove("error");
     elements.rulesDot.classList.add("ready");
     elements.ticketsStatus.textContent = "No ticket workbook selected";
     elements.ticketsDot.classList.remove("ready", "error");
     elements.reportSection.hidden = true;
     elements.runButton.disabled = true;
-    showToast("Audit cleared. The 21 built-in keyword rules are ready.");
+    showToast(`Audit cleared. ${getRuleGroups(DEFAULT_RULES).length} built-in alert types and ${DEFAULT_RULES.length} keyword pairs are ready.`);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
