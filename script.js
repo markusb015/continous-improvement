@@ -21,7 +21,7 @@
     { type: "SDWAN Availability", subjectKeyword: "OPM Network Infrastructure Devices", descriptionKeyword: "Category: SDWAN" },
     { type: "SDWAN Availability", subjectKeyword: "OPM Availability Network Devices", descriptionKeyword: "Category: SDWAN" },
     { type: "SDWAN Availability", subjectKeyword: "OPM Network Availability Devices", descriptionKeyword: "Category: SDWAN" },
-    { type: "Interface Availability", subjectKeyword: "OPM Interface Network Devices", descriptionKeyword: "Interface util threshold violated" },
+    { type: "Interface Availability", subjectKeyword: "OPM Interface Network Devices", descriptionKeyword: "util threshold violated" },
     { type: "Interface Availability", subjectKeyword: "OPM Network Interface Devices", descriptionKeyword: "util threshold violated" },
     { type: "Service Down", subjectKeyword: "OPM Infra Alerts: Service Down", descriptionKeyword: "Windows NT Service" },
     { type: "Service Down", subjectKeyword: "OPM Infra Alerts: Service Down", descriptionKeyword: "Service is Down" },
