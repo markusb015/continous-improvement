@@ -51,6 +51,18 @@
     { type: "Switch Availability", subjectKeyword: "OPM Availability Network Devices", descriptionKeyword: "Category: Switch" }
   ];
 
+  // Site24x7 metadata enrichment is separate from alert-type keyword pairs.
+  const SITE24X7_COUNTRY_CAPTURE_RULE = {
+    alertType: "Site24x7 Alert",
+    titleLabel: "Display Name",
+    countryNames: [
+      "Barbados", "Belgium", "Bolivia", "Bulgaria", "Chile", "Colombia",
+      "Costa Rica", "Ecuador", "Estonia", "Finland", "Greece", "Guatemala",
+      "Indonesia", "Latvia", "Lithuania", "Mexico", "Panama", "Peru",
+      "Philippines", "Poland", "Romania", "Singapore", "Uruguay"
+    ]
+  };
+
   const PAGE_SIZE = 50;
   const state = {
     rules: DEFAULT_RULES.map((rule) => ({ ...rule })),
@@ -117,6 +129,83 @@
   function containsKeyword(text, keyword) {
     const normalizedKeyword = normalizeForMatch(keyword);
     return Boolean(normalizedKeyword) && normalizeForMatch(text).includes(normalizedKeyword);
+  }
+
+  function extractSite24x7Title(description) {
+    const text = String(description ?? "");
+    const labelMatch = /Display\s*Name\s*/i.exec(text);
+    if (!labelMatch) return "";
+
+    const titleStart = labelMatch.index + labelMatch[0].length;
+    const remaining = text.slice(titleStart);
+    const terminators = [
+      /\bPing\s+Monitor\b/i,
+      /\bAzure\s+Resource\s+monitor\b/i,
+      /\bAzure\s+Monitor\b/i,
+      /\bMonitor\s+status\b/i,
+      /\bStatus\s+Change\s+Attributes\b/i
+    ];
+    let titleEnd = remaining.length;
+    terminators.forEach((marker) => {
+      const match = marker.exec(remaining);
+      if (match && match.index < titleEnd) titleEnd = match.index;
+    });
+    return remaining.slice(0, titleEnd).replace(/[\r\n]+/g, " ").replace(/\s+/g, " ").trim();
+  }
+
+  function extractSite24x7Country(value) {
+    const normalized = " " + normalizeForMatch(value) + " ";
+    if (!normalized.trim()) return "";
+    return SITE24X7_COUNTRY_CAPTURE_RULE.countryNames.find((country) => {
+      const keyword = normalizeForMatch(country);
+      return keyword && normalized.includes(" " + keyword + " ");
+    }) || "";
+  }
+
+  function getSite24x7CountryMetadata(ticket, matches) {
+    const site24x7TypeKey = normalizeText(SITE24X7_COUNTRY_CAPTURE_RULE.alertType);
+    const isSite24x7 = /^\s*\[Site24x7\]/i.test(String(ticket.subject ?? ""))
+      || matches.some((match) => match.typeKey === site24x7TypeKey);
+    if (!isSite24x7) {
+      return {
+        isSite24x7: false,
+        site24x7Title: "",
+        subjectCountry: "",
+        titleCountry: "",
+        country: "",
+        countryMatchStatus: ""
+      };
+    }
+
+    const site24x7Title = extractSite24x7Title(ticket.description);
+    const subjectCountry = extractSite24x7Country(ticket.subject);
+    const titleCountry = extractSite24x7Country(site24x7Title);
+    let country = "";
+    let countryMatchStatus = "Not found";
+
+    if (subjectCountry && titleCountry) {
+      if (normalizeForMatch(subjectCountry) === normalizeForMatch(titleCountry)) {
+        country = subjectCountry;
+        countryMatchStatus = "Both match";
+      } else {
+        countryMatchStatus = "Mismatch";
+      }
+    } else if (subjectCountry) {
+      country = subjectCountry;
+      countryMatchStatus = "Subject only";
+    } else if (titleCountry) {
+      country = titleCountry;
+      countryMatchStatus = "Title only";
+    }
+
+    return {
+      isSite24x7: true,
+      site24x7Title,
+      subjectCountry,
+      titleCountry,
+      country,
+      countryMatchStatus
+    };
   }
 
   function getRuleGroups(rules) {
@@ -344,6 +433,7 @@
         matchesByType.get(typeKey).matchedPairs.push(pair);
       });
       const matches = [...matchesByType.values()];
+      const site24x7Metadata = getSite24x7CountryMetadata(ticket, matches);
 
       const uniqueTypes = (pairs) => [...new Set(pairs.map((pair) => pair.type))];
       const fieldDiagnostics = {
@@ -382,6 +472,7 @@
 
       return {
         ...ticket,
+        ...site24x7Metadata,
         matches,
         matchedPairs,
         matchedRuleIndexes,
@@ -596,7 +687,8 @@
       ]);
       const haystack = normalizeText([
         result.requestId, result.subject, result.description,
-        result.resultLabel, ...pairTerms, ...diagnosticTerms
+        result.site24x7Title, result.subjectCountry, result.titleCountry, result.country,
+        result.countryMatchStatus, result.resultLabel, ...pairTerms, ...diagnosticTerms
       ].join(" "));
       return haystack.includes(query);
     });
@@ -723,6 +815,29 @@
       subjectCell.title = result.subject || "No subject";
       const descriptionCell = createCell(row, result.description || "(No description)", "description-cell");
       descriptionCell.title = result.description || "No description";
+
+      const countryCell = document.createElement("td");
+      countryCell.className = "country-cell";
+      if (result.isSite24x7) {
+        const countryName = document.createElement("strong");
+        countryName.textContent = result.country || "Not identified";
+        countryCell.appendChild(countryName);
+
+        const sourceValues = document.createElement("small");
+        sourceValues.textContent = "Subject: " + (result.subjectCountry || "—")
+          + " · Title: " + (result.titleCountry || "—");
+        countryCell.appendChild(sourceValues);
+
+        const consistency = document.createElement("small");
+        consistency.className = result.countryMatchStatus === "Both match"
+          ? "country-match-ok" : "country-match-review";
+        consistency.textContent = result.countryMatchStatus;
+        countryCell.appendChild(consistency);
+      } else {
+        countryCell.textContent = "—";
+      }
+      row.appendChild(countryCell);
+
       const badgeCell = document.createElement("td");
       badgeCell.appendChild(makeResultBadge(result));
       row.appendChild(badgeCell);
@@ -930,7 +1045,8 @@
     const diagnosticColumns = [
       "Classification Count", "Classification Result", "Classified Alert Types",
       "Matched Keyword Pairs", "Subject-only Alert Type Candidates",
-      "Description-only Alert Type Candidates", "Field Diagnostic"
+      "Description-only Alert Type Candidates", "Field Diagnostic",
+      "Site24x7 Title", "Subject Country", "Title Country", "Country", "Country Match"
     ];
     const outputHeaders = [...originalHeaders, ...diagnosticColumns];
     const matchedPairText = (result) => result.matchedPairs.map((pair) =>
@@ -944,7 +1060,12 @@
       matchedPairText(result),
       result.fieldDiagnostics.subjectOnlyTypes.join(" | "),
       result.fieldDiagnostics.descriptionOnlyTypes.join(" | "),
-      result.fieldDiagnostics.message
+      result.fieldDiagnostics.message,
+      result.site24x7Title || "",
+      result.subjectCountry || "",
+      result.titleCountry || "",
+      result.country || "",
+      result.countryMatchStatus || ""
     ];
     const ticketRows = state.results.map(toDetailRow);
     const classificationSheet = XLSX.utils.aoa_to_sheet([outputHeaders, ...ticketRows]);
@@ -992,6 +1113,48 @@
     applyRequestIdHyperlinks(noMatchSheet, noMatchResults, originalHeaders);
     XLSX.utils.book_append_sheet(workbook, multipleSheet, "Multiple Classifications");
     XLSX.utils.book_append_sheet(workbook, noMatchSheet, "No Match");
+
+    const site24x7Results = state.results.filter((result) => result.isSite24x7);
+    const countryStatusCount = (status) => site24x7Results.filter((result) => result.countryMatchStatus === status).length;
+    const countryAuditHeading = [
+      ["Site24x7 Country Capture Audit"],
+      ["Source workbook", state.ticketFileName],
+      ["Site24x7 tickets", site24x7Results.length],
+      ["Country found in both Subject and Display Name", countryStatusCount("Both match")],
+      ["Country found in Subject only", countryStatusCount("Subject only")],
+      ["Country found in Display Name only", countryStatusCount("Title only")],
+      ["Subject / Display Name country mismatch", countryStatusCount("Mismatch")],
+      ["No country identifier found", countryStatusCount("Not found")],
+      [],
+      ["Request ID", "Subject", "Display Name / Title", "Subject Country", "Title Country", "Country", "Country Check", "Alert Type(s)"]
+    ];
+    const countryAuditRows = site24x7Results.map((result) => [
+      result.requestId,
+      result.subject,
+      result.site24x7Title || "",
+      result.subjectCountry || "",
+      result.titleCountry || "",
+      result.country || "",
+      result.countryMatchStatus || "",
+      result.matches.map((match) => match.type).join(" | ")
+    ]);
+    const countryAuditSheet = XLSX.utils.aoa_to_sheet([...countryAuditHeading, ...countryAuditRows]);
+    countryAuditSheet["!cols"] = [
+      { wch: 15 }, { wch: 58 }, { wch: 54 }, { wch: 20 },
+      { wch: 20 }, { wch: 20 }, { wch: 28 }, { wch: 34 }
+    ];
+    const countryAuditHeaderRow = countryAuditHeading.length;
+    if (countryAuditRows.length) {
+      countryAuditSheet["!autofilter"] = {
+        ref: "A" + countryAuditHeaderRow + ":H" + (countryAuditHeaderRow + countryAuditRows.length)
+      };
+    }
+    site24x7Results.forEach((result, index) => {
+      const cell = countryAuditSheet[XLSX.utils.encode_cell({ r: countryAuditHeaderRow + index, c: 0 })];
+      const url = getSafeTicketUrl(result.requestIdUrl || "");
+      if (cell && url) cell.l = { Target: url, Tooltip: "Open ticket " + result.requestId };
+    });
+    XLSX.utils.book_append_sheet(workbook, countryAuditSheet, "Site24x7 Countries");
 
     // Add one dedicated worksheet for each built-in alert type.
     // Tickets with multiple alert types appear in each applicable worksheet.
