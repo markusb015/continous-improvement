@@ -46,6 +46,8 @@
     ticketsFile: $("#tickets-file"),
     ticketsStatus: $("#tickets-status"),
     ticketsDot: $("#tickets-dot"),
+    uploadModal: $("#upload-modal"),
+    closeUpload: $("#close-upload"),
     runButton: $("#run-audit"),
     reportSection: $("#report-section"),
     resultSearch: $("#result-search"),
@@ -727,6 +729,14 @@
     showToast("Classification report exported to Excel.");
   }
 
+  function openUploadModal() {
+    if (!elements.uploadModal.open) elements.uploadModal.showModal();
+  }
+
+  function closeUploadModal() {
+    if (elements.uploadModal.open) elements.uploadModal.close();
+  }
+
   function resetAudit() {
     state.rules = DEFAULT_RULES.map((rule) => ({ ...rule }));
     state.tickets = [];
@@ -743,18 +753,24 @@
     elements.ticketsDot.classList.remove("ready", "error");
     elements.reportSection.hidden = true;
     elements.runButton.disabled = true;
-    showToast(`Audit cleared. ${getRuleGroups(DEFAULT_RULES).length} built-in alert types and ${DEFAULT_RULES.length} keyword pairs are ready.`);
+    openUploadModal();
+    showToast(`Ready for a new audit with ${getRuleGroups(DEFAULT_RULES).length} alert types and ${DEFAULT_RULES.length} keyword pairs.`);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   elements.ticketsFile.addEventListener("change", (event) => handleTicketsUpload(event.target.files?.[0]));
   elements.runButton.addEventListener("click", () => {
     if (!state.tickets.length) return;
+    closeUploadModal();
     renderReport();
     showToast(`Audit completed for ${state.tickets.length.toLocaleString()} ticket(s).`);
   });
   $("#download-report").addEventListener("click", downloadReport);
   $("#new-audit").addEventListener("click", resetAudit);
+  elements.closeUpload.addEventListener("click", closeUploadModal);
+  elements.uploadModal.addEventListener("click", (event) => {
+    if (event.target === elements.uploadModal) closeUploadModal();
+  });
   $("#prev-page").addEventListener("click", () => {
     state.page = Math.max(1, state.page - 1);
     renderTicketResults();
