@@ -176,3 +176,12 @@
   .alert-type-filter { flex: 0 0 auto; }
   .alert-type-filter-panel { right: 0; }
 }
+
+
+/* Site24x7 country capture */
+.ticket-results-table td.country-cell { min-width: 190px; max-width: 240px; }
+.country-cell { display: flex; flex-direction: column; gap: 4px; color: #d8e0ed; }
+.country-cell strong { color: #f1f5fb; font-size: 10px; font-weight: 700; }
+.country-cell small { color: #9ba6b8; font-size: 8px; line-height: 1.4; overflow-wrap: anywhere; }
+.country-cell .country-match-ok { color: #72c89d; }
+.country-cell .country-match-review { color: #e3b76c; }
