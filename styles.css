@@ -229,3 +229,79 @@ h1 { font-size: 18px; }
   .ticket-upload-card { max-width: none; }
   .ticket-results-table { min-width: 1320px; }
 }
+
+
+/* Wider desktop canvas and compact hover-only field diagnostics */
+.app-shell { width: 90vw; }
+.diagnostic-cell {
+  width: 54px;
+  min-width: 54px !important;
+  max-width: 54px;
+  padding: 7px 5px !important;
+  text-align: center;
+  vertical-align: middle !important;
+}
+.ticket-results-table td:nth-child(6) {
+  width: 54px;
+  min-width: 54px;
+  max-width: 54px;
+  text-align: center;
+}
+.diagnostic-info-button {
+  width: 28px;
+  height: 28px;
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid #50627d;
+  border-radius: 50%;
+  background: #1a2b43;
+  color: #a9caff;
+  font: italic 700 14px/1 Georgia, serif;
+  cursor: help;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .14s, background .14s, border-color .14s;
+}
+.ticket-results-table tbody tr:hover .diagnostic-info-button,
+.ticket-results-table tbody tr:focus-within .diagnostic-info-button,
+.diagnostic-info-button:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+.diagnostic-info-button:hover,
+.diagnostic-info-button:focus-visible {
+  border-color: #82b4ff;
+  background: #243f63;
+  color: #ffffff;
+  outline: none;
+}
+.diagnostic-tooltip {
+  position: fixed;
+  z-index: 100;
+  width: max-content;
+  max-width: min(420px, calc(100vw - 24px));
+  max-height: min(280px, calc(100vh - 24px));
+  overflow: auto;
+  padding: 12px 14px;
+  border: 1px solid #52617a;
+  border-radius: 10px;
+  background: #202a39;
+  color: #e6edf8;
+  box-shadow: 0 12px 34px #0009;
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+@media (max-width: 1050px) {
+  .app-shell { width: 90vw; }
+}
+@media (max-width: 760px) {
+  .app-shell { width: 90vw; }
+  .diagnostic-info-button { opacity: 1; pointer-events: auto; }
+}
+@media (hover: none) {
+  .diagnostic-info-button { opacity: 1; pointer-events: auto; }
+}
