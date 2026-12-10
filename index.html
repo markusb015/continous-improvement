@@ -31,35 +31,17 @@
       <div>
         <p class="eyebrow">CLASSIFICATION VALIDATION</p>
         <h2>Test your alert keywords against real tickets.</h2>
-        <p class="intro-copy">Upload keyword rules and resolved tickets. Each alert type can have multiple alternative keyword pairs; every pair still requires its subject keyword <strong>and</strong> description keyword to match the same ticket.</p>
+        <p class="intro-copy">Upload a resolved-ticket workbook to test it against the built-in alert classification rules. Each alert type supports alternative subject + description keyword pairs, with field-level diagnostics for missed matches.</p>
       </div>
-      <button class="button button-outline" id="download-template" type="button"><span aria-hidden="true">↓</span> Download rules template</button>
     </section>
 
-    <section class="upload-grid" aria-label="Workbook uploads">
-      <article class="upload-card">
+    <section class="upload-grid" aria-label="Resolved ticket workbook upload">
+      <article class="upload-card upload-card-primary ticket-upload-card">
         <div class="upload-heading">
           <div class="step-icon">01</div>
           <div>
-            <h3>Keyword rules</h3>
-            <p>21 sample alert types are preloaded. Repeat a Type on multiple rows to add alternative subject + description pairs.</p>
-          </div>
-        </div>
-        <label class="file-drop" for="rules-file" id="rules-drop">
-          <span class="upload-icon" aria-hidden="true">⇧</span>
-          <span class="file-action">Choose rules workbook</span>
-          <span class="file-hint">.xlsx or .xls · Add optional Exclude Subject / Exclude Description columns</span>
-          <input id="rules-file" type="file" accept=".xlsx,.xls,.xlsm">
-        </label>
-        <div class="file-status"><span class="status-dot ready"></span><span id="rules-status">21 built-in alert types · 24 keyword pairs loaded</span></div>
-      </article>
-
-      <article class="upload-card upload-card-primary">
-        <div class="upload-heading">
-          <div class="step-icon">02</div>
-          <div>
             <h3>Resolved tickets</h3>
-            <p>Upload the exported ticket workbook you want to test.</p>
+            <p>Upload the exported ticket workbook. The built-in 21 alert types and 24 keyword pairs are applied automatically.</p>
           </div>
         </div>
         <label class="file-drop" for="tickets-file" id="tickets-drop">
@@ -111,7 +93,7 @@
 
         <section class="result-panel tickets-panel">
           <div class="panel-heading ticket-panel-heading">
-            <div><h3>Ticket-level classification</h3><p>Inspect every resolved ticket and its matching rule(s).</p></div>
+            <div><h3>Ticket-level classification</h3><p>Inspect each resolved ticket, its full description, matching alert types, and field diagnostics.</p></div>
             <span class="small-count" id="ticket-count">0 tickets</span>
           </div>
           <div class="ticket-controls">
@@ -126,7 +108,7 @@
           </div>
           <div class="table-scroll ticket-scroll">
             <table class="data-table ticket-results-table">
-              <thead><tr><th>Request ID</th><th>Subject</th><th>Technician</th><th>Result</th><th>Matched alert type(s) and keywords</th><th>Field diagnostics</th></tr></thead>
+              <thead><tr><th>Request ID</th><th>Subject</th><th>Description</th><th>Result</th><th>Matched alert type(s) and keywords</th><th>Field diagnostics</th></tr></thead>
               <tbody id="ticket-results"></tbody>
             </table>
             <div class="empty-state" id="empty-results" hidden>No tickets found for this filter.</div>
@@ -140,7 +122,7 @@
     </section>
 
     <footer class="app-footer">
-      <span>Ticket Audit · Keyword validation</span>
+      <span>Ticket Audit · Built-in keyword validation</span>
       <span>Files are processed locally in this browser and are not sent to a server.</span>
     </footer>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
