@@ -4,113 +4,145 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0b0b0c">
-  <meta name="description" content="Ticket Audit — a clear view of service requests and follow-ups.">
-  <title>Ticket Audit</title>
+  <meta name="description" content="Audit resolved tickets against subject and description keyword rules.">
+  <title>Ticket Audit | Classification</title>
   <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="script.js" defer></script>
 </head>
 <body>
   <main class="app-shell">
     <header class="topbar">
       <div class="brand-line">
-        <h1>Ticket Audit</h1>
-        <span class="count-pill">101 shown</span>
-        <p class="subtitle">Created from your selected workbook at <span id="created-at">2026-12-10 09:24:24</span>.</p>
+        <div class="brand-mark" aria-hidden="true">TA</div>
+        <div>
+          <h1>Ticket Audit</h1>
+          <p class="subtitle">Resolved ticket keyword classification</p>
+        </div>
+        <span class="privacy-pill"><span class="privacy-dot"></span> Local processing</span>
       </div>
       <div class="topbar-actions">
-        <time id="clock" class="clock">2026-12-10 09:24:29</time>
-        <button class="button button-secondary" id="new-audit" type="button"><span aria-hidden="true">＋</span> New audit</button>
+        <time id="clock" class="clock"></time>
+        <button class="button button-secondary" id="new-audit" type="button">＋ New audit</button>
       </div>
     </header>
 
-    <section class="audit-panel" aria-label="Ticket audit">
-      <div class="toolbar">
-        <label class="filter-label" for="technician-filter">Technicians</label>
-        <select id="technician-filter" class="select-control">
-          <option value="all">All technicians</option>
-          <option value="lina">Lina Maria Andrade</option>
-          <option value="jhonatan">Jhonatan Steven Baron</option>
-          <option value="katerin">Katerin Alexandra Amaries Tobon</option>
-          <option value="kevin">Kevin Hadir Rincon Suarez</option>
-          <option value="paula">Paula Bustos</option>
-        </select>
-        <div class="toolbar-spacer"></div>
-        <label class="visually-hidden" for="search">Search this sheet</label>
-        <input id="search" class="search-input" type="search" placeholder="Search this sheet">
-        <button class="icon-button" id="view-options" type="button" aria-label="View options" title="View options">
-          <span aria-hidden="true">≡</span>
-        </button>
+    <section class="intro-section">
+      <div>
+        <p class="eyebrow">CLASSIFICATION VALIDATION</p>
+        <h2>Test your alert keywords against real tickets.</h2>
+        <p class="intro-copy">Upload the keyword rules and a resolved-ticket workbook. Each alert type is assigned only when its subject keyword <strong>and</strong> description keyword both match.</p>
       </div>
-
-      <nav class="tabs" aria-label="Ticket status filters" id="tabs">
-        <button class="tab active" data-filter="all" type="button">All Tickets <span>101</span></button>
-        <button class="tab" data-filter="opm" type="button">OPM <span>23</span></button>
-        <button class="tab" data-filter="site24x7" type="button">Site24x7 <span>7</span></button>
-        <button class="tab" data-filter="azure" type="button">Azure <span>0</span></button>
-        <button class="tab" data-filter="non-alerts" type="button">Non Alerts <span>71</span></button>
-        <button class="tab" data-filter="work-in-progress" type="button">Work in Progress <span>17</span></button>
-        <button class="tab" data-filter="pending" type="button">Pending <span>45</span></button>
-        <button class="tab" data-filter="waiting-approval" type="button">Waiting Approval <span>9</span></button>
-      </nav>
-
-      <div class="table-wrap">
-        <table class="ticket-table">
-          <thead>
-            <tr>
-              <th class="done-col">Done</th>
-              <th class="number-col"># <span class="sort">↕</span></th>
-              <th>RequestID <span class="sort">↕</span></th>
-              <th>Technician <span class="sort">↕</span></th>
-              <th>Status <span class="sort">↕</span></th>
-              <th>Region <span class="sort">↕</span></th>
-              <th>Created Time <span class="sort">↕</span></th>
-              <th>Due By Time <span class="sort">↕</span></th>
-              <th>No Update <span class="sort">↕</span></th>
-              <th>Update needed <span class="sort">↕</span></th>
-              <th>Updated By <span class="sort">↕</span></th>
-              <th>Update Type <span class="sort">↕</span></th>
-            </tr>
-          </thead>
-          <tbody id="ticket-rows">
-            <tr data-tech="lina" data-status="work-in-progress">
-              <td><input type="checkbox" aria-label="Mark ticket 1 done"></td><td>1</td><td><a href="#ticket-22903090">22903090</a></td><td>Lina Maria Andrade</td><td>Work in Progress</td><td>Global</td><td>2026-12-02 21:54:23</td><td>2026-12-16 21:54:23</td><td><input type="checkbox" aria-label="No update for ticket 1"></td><td><select aria-label="Update needed for ticket 1"><option>—</option><option>Yes</option><option>No</option></select></td><td><select aria-label="Updated by for ticket 1"><option>—</option><option>Technician</option><option>Requester</option></select></td><td><select aria-label="Update type for ticket 1"><option>—</option><option>Progress</option><option>Blocker</option><option>Resolution</option></select></td>
-            </tr>
-            <tr data-tech="jhonatan" data-status="work-in-progress">
-              <td><input type="checkbox" aria-label="Mark ticket 2 done"></td><td>2</td><td><a href="#ticket-22910206">22910206</a></td><td>Jhonatan Steven Baron</td><td>Work in Progress</td><td>Global</td><td>2026-12-08 00:21:44</td><td>2026-12-23 00:21:44</td><td><input type="checkbox" aria-label="No update for ticket 2"></td><td><select aria-label="Update needed for ticket 2"><option>—</option><option>Yes</option><option>No</option></select></td><td><select aria-label="Updated by for ticket 2"><option>—</option><option>Technician</option><option>Requester</option></select></td><td><select aria-label="Update type for ticket 2"><option>—</option><option>Progress</option><option>Blocker</option><option>Resolution</option></select></td>
-            </tr>
-            <tr data-tech="lina" data-status="pending">
-              <td><input type="checkbox" aria-label="Mark ticket 3 done"></td><td>3</td><td><a href="#ticket-22910383">22910383</a></td><td>Lina Maria Andrade</td><td>Pending User Information</td><td>Global</td><td>2026-12-08 03:06:16</td><td>2026-12-16 03:06:16</td><td><input type="checkbox" aria-label="No update for ticket 3"></td><td><select aria-label="Update needed for ticket 3"><option>—</option><option>Yes</option><option>No</option></select></td><td><select aria-label="Updated by for ticket 3"><option>—</option><option>Technician</option><option>Requester</option></select></td><td><select aria-label="Update type for ticket 3"><option>—</option><option>Progress</option><option>Blocker</option><option>Resolution</option></select></td>
-            </tr>
-            <tr data-tech="lina" data-status="pending">
-              <td><input type="checkbox" aria-label="Mark ticket 4 done"></td><td>4</td><td><a href="#ticket-22909894">22909894</a></td><td>Lina Maria Andrade</td><td>Pending User Information</td><td>Global</td><td>2026-12-07 20:27:19</td><td>2026-12-22 20:27:19</td><td><input type="checkbox" aria-label="No update for ticket 4"></td><td><select aria-label="Update needed for ticket 4"><option>—</option><option>Yes</option><option>No</option></select></td><td><select aria-label="Updated by for ticket 4"><option>—</option><option>Technician</option><option>Requester</option></select></td><td><select aria-label="Update type for ticket 4"><option>—</option><option>Progress</option><option>Blocker</option><option>Resolution</option></select></td>
-            </tr>
-            <tr data-tech="katerin" data-status="pending">
-              <td><input type="checkbox" aria-label="Mark ticket 5 done"></td><td>5</td><td><a href="#ticket-22904724">22904724</a></td><td>Katerin Alexandra Amaries Tobon</td><td>Pending User Information</td><td>Global</td><td>2026-12-03 17:58:15</td><td>2026-12-18 04:11:15</td><td><input type="checkbox" aria-label="No update for ticket 5"></td><td><select aria-label="Update needed for ticket 5"><option>—</option><option>Yes</option><option>No</option></select></td><td><select aria-label="Updated by for ticket 5"><option>—</option><option>Technician</option><option>Requester</option></select></td><td><select aria-label="Update type for ticket 5"><option>—</option><option>Progress</option><option>Blocker</option><option>Resolution</option></select></td>
-            </tr>
-            <tr data-tech="kevin" data-status="pending">
-              <td><input type="checkbox" aria-label="Mark ticket 6 done"></td><td>6</td><td><a href="#ticket-22909765">22909765</a></td><td>Kevin Hadir Rincon Suarez</td><td>Pending User Validation</td><td>Global</td><td>2026-12-07 18:03:48</td><td>2026-12-15 18:46:00</td><td><input type="checkbox" aria-label="No update for ticket 6"></td><td><select aria-label="Update needed for ticket 6"><option>—</option><option>Yes</option><option>No</option></select></td><td><select aria-label="Updated by for ticket 6"><option>—</option><option>Technician</option><option>Requester</option></select></td><td><select aria-label="Update type for ticket 6"><option>—</option><option>Progress</option><option>Blocker</option><option>Resolution</option></select></td>
-            </tr>
-            <tr data-tech="kevin" data-status="waiting-approval">
-              <td><input type="checkbox" aria-label="Mark ticket 7 done"></td><td>7</td><td><a href="#ticket-22911437">22911437</a></td><td>Kevin Hadir Rincon Suarez</td><td>Waiting Approval</td><td>Global</td><td>2026-12-08 20:39:44</td><td>2026-12-23 08:00:00</td><td><input type="checkbox" aria-label="No update for ticket 7"></td><td><select aria-label="Update needed for ticket 7"><option>—</option><option>Yes</option><option>No</option></select></td><td><select aria-label="Updated by for ticket 7"><option>—</option><option>Technician</option><option>Requester</option></select></td><td><select aria-label="Update type for ticket 7"><option>—</option><option>Progress</option><option>Blocker</option><option>Resolution</option></select></td>
-            </tr>
-            <tr data-tech="kevin" data-status="work-in-progress">
-              <td><input type="checkbox" aria-label="Mark ticket 8 done"></td><td>8</td><td><a href="#ticket-22911438">22911438</a></td><td>Kevin Hadir Rincon Suarez</td><td>Work in Progress</td><td>Global</td><td>2026-12-08 20:40:39</td><td>2026-12-16 16:00:00</td><td><input type="checkbox" aria-label="No update for ticket 8"></td><td><select aria-label="Update needed for ticket 8"><option>—</option><option>Yes</option><option>No</option></select></td><td><select aria-label="Updated by for ticket 8"><option>—</option><option>Technician</option><option>Requester</option></select></td><td><select aria-label="Update type for ticket 8"><option>—</option><option>Progress</option><option>Blocker</option><option>Resolution</option></select></td>
-            </tr>
-            <tr data-tech="paula" data-status="pending">
-              <td><input type="checkbox" aria-label="Mark ticket 9 done"></td><td>9</td><td><a href="#ticket-22910573">22910573</a></td><td>Paula Bustos</td><td>Pending User Information</td><td>Global</td><td>2026-12-08 04:08:29</td><td>2026-12-23 04:09:00</td><td><input type="checkbox" aria-label="No update for ticket 9"></td><td><select aria-label="Update needed for ticket 9"><option>—</option><option>Yes</option><option>No</option></select></td><td><select aria-label="Updated by for ticket 9"><option>—</option><option>Technician</option><option>Requester</option></select></td><td><select aria-label="Update type for ticket 9"><option>—</option><option>Progress</option><option>Blocker</option><option>Resolution</option></select></td>
-            </tr>
-            <tr data-tech="paula" data-status="work-in-progress">
-              <td><input type="checkbox" aria-label="Mark ticket 10 done"></td><td>10</td><td><a href="#ticket-22911748">22911748</a></td><td>Paula Bustos</td><td>Work in Progress</td><td>Global</td><td>2026-12-09 01:43:03</td><td>2026-12-16 16:00:00</td><td><input type="checkbox" aria-label="No update for ticket 10"></td><td><select aria-label="Update needed for ticket 10"><option>—</option><option>Yes</option><option>No</option></select></td><td><select aria-label="Updated by for ticket 10"><option>—</option><option>Technician</option><option>Requester</option></select></td><td><select aria-label="Update type for ticket 10"><option>—</option><option>Progress</option><option>Blocker</option><option>Resolution</option></select></td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <footer class="panel-footer">
-        <span id="row-count" class="row-count">Showing 10 sample tickets</span>
-        <button class="button button-primary" id="download" type="button">Download Ticket_Audit.xlsx</button>
-      </footer>
+      <button class="button button-outline" id="download-template" type="button"><span aria-hidden="true">↓</span> Download rules template</button>
     </section>
+
+    <section class="upload-grid" aria-label="Workbook uploads">
+      <article class="upload-card">
+        <div class="upload-heading">
+          <div class="step-icon">01</div>
+          <div>
+            <h3>Keyword rules</h3>
+            <p>21 sample alert types are preloaded. Upload a workbook to replace them.</p>
+          </div>
+        </div>
+        <label class="file-drop" for="rules-file" id="rules-drop">
+          <span class="upload-icon" aria-hidden="true">⇧</span>
+          <span class="file-action">Choose rules workbook</span>
+          <span class="file-hint">.xlsx or .xls · Type + Subject Keyword + Description Keyword</span>
+          <input id="rules-file" type="file" accept=".xlsx,.xls,.xlsm">
+        </label>
+        <div class="file-status"><span class="status-dot ready"></span><span id="rules-status">21 built-in rules loaded</span></div>
+      </article>
+
+      <article class="upload-card upload-card-primary">
+        <div class="upload-heading">
+          <div class="step-icon">02</div>
+          <div>
+            <h3>Resolved tickets</h3>
+            <p>Upload the exported ticket workbook you want to test.</p>
+          </div>
+        </div>
+        <label class="file-drop" for="tickets-file" id="tickets-drop">
+          <span class="upload-icon" aria-hidden="true">⇧</span>
+          <span class="file-action">Choose resolved tickets workbook</span>
+          <span class="file-hint">.xlsx or .xls · Headers expected on row 9</span>
+          <input id="tickets-file" type="file" accept=".xlsx,.xls,.xlsm">
+        </label>
+        <div class="file-status"><span class="status-dot" id="tickets-dot"></span><span id="tickets-status">No ticket workbook selected</span></div>
+      </article>
+    </section>
+
+    <div class="processing-bar">
+      <div class="processing-note"><span class="info-icon">i</span> First 7 rows are ignored. Row 9 is used as the header; ticket records start on row 10.</div>
+      <button class="button button-primary" id="run-audit" type="button" disabled>Run classification audit <span aria-hidden="true">→</span></button>
+    </div>
+
+    <section class="report-section" id="report-section" hidden aria-live="polite">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">AUDIT RESULTS</p>
+          <h2>Classification report</h2>
+          <p id="report-meta" class="report-meta"></p>
+        </div>
+        <button class="button button-primary" id="download-report" type="button">↓ Download Excel report</button>
+      </div>
+
+      <div class="metric-grid" id="metric-grid">
+        <article class="metric-card"><span class="metric-label">Total tickets</span><strong id="metric-total">0</strong><span class="metric-foot">Resolved ticket rows read</span></article>
+        <article class="metric-card"><span class="metric-label">Single classification</span><strong id="metric-single">0</strong><span class="metric-foot">Exactly one alert type</span></article>
+        <article class="metric-card metric-warning"><span class="metric-label">Double classification</span><strong id="metric-double">0</strong><span class="metric-foot">Exactly two alert types</span></article>
+        <article class="metric-card metric-warning"><span class="metric-label">3+ classifications</span><strong id="metric-multiple">0</strong><span class="metric-foot">Three or more alert types</span></article>
+        <article class="metric-card metric-danger"><span class="metric-label">No match</span><strong id="metric-unmatched">0</strong><span class="metric-foot">No rule matched both fields</span></article>
+      </div>
+
+      <div class="results-layout">
+        <section class="result-panel rules-panel">
+          <div class="panel-heading">
+            <div><h3>Rule performance</h3><p>How often each subject + description pair matched.</p></div>
+            <span class="small-count" id="rule-count">21 rules</span>
+          </div>
+          <div class="table-scroll rules-scroll">
+            <table class="data-table rules-table">
+              <thead><tr><th>Alert type</th><th>Subject keyword</th><th>Description keyword</th><th class="numeric">Matched</th><th class="numeric">Overlap</th><th class="numeric">Coverage</th></tr></thead>
+              <tbody id="rule-results"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="result-panel tickets-panel">
+          <div class="panel-heading ticket-panel-heading">
+            <div><h3>Ticket-level classification</h3><p>Inspect every resolved ticket and its matching rule(s).</p></div>
+            <span class="small-count" id="ticket-count">0 tickets</span>
+          </div>
+          <div class="ticket-controls">
+            <div class="filter-tabs" id="result-filters" role="group" aria-label="Filter classified tickets">
+              <button class="filter-tab active" data-filter="all" type="button">All <span id="count-all">0</span></button>
+              <button class="filter-tab" data-filter="single" type="button">Single <span id="count-single">0</span></button>
+              <button class="filter-tab" data-filter="double" type="button">Double <span id="count-double">0</span></button>
+              <button class="filter-tab" data-filter="multiple" type="button">3+ <span id="count-multiple">0</span></button>
+              <button class="filter-tab" data-filter="unmatched" type="button">No match <span id="count-unmatched">0</span></button>
+            </div>
+            <label class="search-wrap"><span class="visually-hidden">Search results</span><span aria-hidden="true">⌕</span><input id="result-search" type="search" placeholder="Search tickets or alert types"></label>
+          </div>
+          <div class="table-scroll ticket-scroll">
+            <table class="data-table ticket-results-table">
+              <thead><tr><th>Request ID</th><th>Subject</th><th>Technician</th><th>Result</th><th>Matched alert type(s) and keywords</th></tr></thead>
+              <tbody id="ticket-results"></tbody>
+            </table>
+            <div class="empty-state" id="empty-results" hidden>No tickets found for this filter.</div>
+          </div>
+          <div class="pagination-bar">
+            <span id="page-summary">Showing 0 tickets</span>
+            <div class="pagination-actions"><button class="button button-page" id="prev-page" type="button" disabled>← Previous</button><span id="page-number">1 / 1</span><button class="button button-page" id="next-page" type="button" disabled>Next →</button></div>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <footer class="app-footer">
+      <span>Ticket Audit · Keyword validation</span>
+      <span>Files are processed locally in this browser and are not sent to a server.</span>
+    </footer>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
   </main>
 </body>
