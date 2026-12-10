@@ -29,4 +29,4 @@ The ticket export format uses row 9 as the header; rows 1–8 are ignored and ti
 
 ## Report workbook
 
-The exported workbook contains Summary, Ticket Classifications, Rule Pair Diagnostics, Rule Performance, Multiple Classifications, and No Match sheets. Files are processed locally in the browser.
+The exported workbook contains the six standard sheets (Summary, Ticket Classifications, Rule Pair Diagnostics, Rule Performance, Multiple Classifications, and No Match), plus 25 alert-type-specific sheets—one for each built-in alert type. Each type sheet contains all tickets that matched that type, even when those tickets also matched other types. Types with no matching tickets still receive a sheet with headers and filters. Request ID hyperlinks are preserved in every ticket-detail sheet. Files are processed locally in the browser.
