@@ -78,11 +78,11 @@
   function normalizeForMatch(value) {
     return String(value ?? "")
       .normalize("NFKC")
-      .replace(/[\\u200B-\\u200D\\uFEFF\\u00AD]/g, "")
-      .replace(/[\\u00A0\\u1680\\u2000-\\u200A\\u202F\\u205F\\u3000]/g, " ")
+      .replace(/[\u200B-\u200D\uFEFF\u00AD]/g, "")
+      .replace(/[\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]/g, " ")
       .toLocaleLowerCase()
-      .replace(/[^\\p{L}\\p{N}]+/gu, " ")
-      .replace(/\\s+/g, " ")
+      .replace(/[^\p{L}\p{N}]+/gu, " ")
+      .replace(/\s+/g, " ")
       .trim();
   }
 
@@ -106,6 +106,8 @@
   }
 
   function normalizeHeader(value) {
+    return normalizeText(value).replace(/[^a-z0-9]/g, "");
+  }
 
   function cellText(value) {
     if (value === null || value === undefined) return "";
