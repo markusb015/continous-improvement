@@ -31,33 +31,43 @@
       <div>
         <p class="eyebrow">CLASSIFICATION VALIDATION</p>
         <h2>Test your alert keywords against real tickets.</h2>
-        <p class="intro-copy">Upload a resolved-ticket workbook to test it against the built-in alert classification rules. Each alert type supports alternative subject + description keyword pairs, with field-level diagnostics for missed matches.</p>
+        <p class="intro-copy">Click <strong>New audit</strong> to upload a resolved-ticket workbook. The built-in alert classification rules will be applied automatically.</p>
       </div>
     </section>
 
-    <section class="upload-grid" aria-label="Resolved ticket workbook upload">
-      <article class="upload-card upload-card-primary ticket-upload-card">
-        <div class="upload-heading">
-          <div class="step-icon">01</div>
-          <div>
-            <h3>Resolved tickets</h3>
-            <p>Upload the exported ticket workbook. The built-in 21 alert types and 24 keyword pairs are applied automatically.</p>
-          </div>
+    <dialog class="upload-modal" id="upload-modal" aria-labelledby="upload-modal-title">
+      <div class="upload-modal-heading">
+        <div>
+          <p class="eyebrow">NEW AUDIT</p>
+          <h2 id="upload-modal-title">Upload resolved tickets</h2>
+          <p class="upload-modal-copy">The built-in alert types and keyword pairs will be used automatically.</p>
         </div>
-        <label class="file-drop" for="tickets-file" id="tickets-drop">
-          <span class="upload-icon" aria-hidden="true">⇧</span>
-          <span class="file-action">Choose resolved tickets workbook</span>
-          <span class="file-hint">.xlsx or .xls · Headers expected on row 9</span>
-          <input id="tickets-file" type="file" accept=".xlsx,.xls,.xlsm">
-        </label>
-        <div class="file-status"><span class="status-dot" id="tickets-dot"></span><span id="tickets-status">No ticket workbook selected</span></div>
-      </article>
-    </section>
-
-    <div class="processing-bar">
-      <div class="processing-note"><span class="info-icon">i</span> First 7 rows are ignored. Row 9 is used as the header; ticket records start on row 10.</div>
-      <button class="button button-primary" id="run-audit" type="button" disabled>Run classification audit <span aria-hidden="true">→</span></button>
-    </div>
+        <button class="modal-close" id="close-upload" type="button" aria-label="Close upload dialog">×</button>
+      </div>
+      <section class="upload-grid" aria-label="Resolved ticket workbook upload">
+            <article class="upload-card upload-card-primary ticket-upload-card">
+              <div class="upload-heading">
+                <div class="step-icon">01</div>
+                <div>
+                  <h3>Resolved tickets</h3>
+                  <p>Upload the exported ticket workbook. The built-in 21 alert types and 24 keyword pairs are applied automatically.</p>
+                </div>
+              </div>
+              <label class="file-drop" for="tickets-file" id="tickets-drop">
+                <span class="upload-icon" aria-hidden="true">⇧</span>
+                <span class="file-action">Choose resolved tickets workbook</span>
+                <span class="file-hint">.xlsx or .xls · Headers expected on row 9</span>
+                <input id="tickets-file" type="file" accept=".xlsx,.xls,.xlsm">
+              </label>
+              <div class="file-status"><span class="status-dot" id="tickets-dot"></span><span id="tickets-status">No ticket workbook selected</span></div>
+            </article>
+          </section>
+      
+          <div class="processing-bar">
+            <div class="processing-note"><span class="info-icon">i</span> First 7 rows are ignored. Row 9 is used as the header; ticket records start on row 10.</div>
+            <button class="button button-primary" id="run-audit" type="button" disabled>Run classification audit <span aria-hidden="true">→</span></button>
+          </div>
+    </dialog>
 
     <section class="report-section" id="report-section" hidden aria-live="polite">
       <div class="section-heading">
@@ -78,19 +88,21 @@
       </div>
 
       <div class="results-layout">
-        <section class="result-panel rules-panel">
-          <div class="panel-heading">
+        <details class="result-panel rules-panel rules-accordion">
+          <summary class="panel-heading rules-accordion-summary">
             <div><h3>Rule performance</h3><p>Each alert type is counted once; alternatives show subject hits, description hits, and complete pair hits.</p></div>
-            <span class="small-count" id="rule-count">21 types · 24 pairs</span>
-          </div>
+            <div class="accordion-summary-actions">
+              <span class="small-count" id="rule-count">21 types · 24 pairs</span>
+              <span class="accordion-chevron" aria-hidden="true">⌄</span>
+            </div>
+          </summary>
           <div class="table-scroll rules-scroll">
             <table class="data-table rules-table">
               <thead><tr><th>Alert type</th><th>Alternative keyword pairs and field diagnostics</th><th class="numeric">Matched tickets</th><th class="numeric">Pairs used</th><th class="numeric">Overlap</th><th class="numeric">Coverage</th></tr></thead>
               <tbody id="rule-results"></tbody>
             </table>
           </div>
-        </section>
-
+        </details>
         <section class="result-panel tickets-panel">
           <div class="panel-heading ticket-panel-heading">
             <div><h3>Ticket-level classification</h3><p>Inspect each resolved ticket, its full description, matching alert types, and field diagnostics.</p></div>
