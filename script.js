@@ -159,6 +159,35 @@
     return Array.isArray(row) && row.some((value) => cellText(value) !== "");
   }
 
+  function getSafeTicketUrl(value) {
+    if (typeof value !== "string" || !value.trim()) return "";
+    try {
+      const parsed = new URL(value.trim());
+      return parsed.protocol === "https:" || parsed.protocol === "http:" ? parsed.href : "";
+    } catch {
+      return "";
+    }
+  }
+
+  function getRequestIdHyperlink(cell) {
+    const target = cell?.l?.Target || cell?.l?.target || "";
+    const cellUrl = getSafeTicketUrl(target);
+    if (cellUrl) return cellUrl;
+
+    // Also support Excel formulas such as =HYPERLINK("https://…", "Request ID").
+    const formula = String(cell?.f || "");
+    const formulaStart = formula.toUpperCase().indexOf("HYPERLINK(");
+    if (formulaStart >= 0) {
+      const firstQuote = formula.indexOf('"', formulaStart);
+      const secondQuote = firstQuote >= 0 ? formula.indexOf('"', firstQuote + 1) : -1;
+      if (firstQuote >= 0 && secondQuote > firstQuote) {
+        const formulaUrl = formula.slice(firstQuote + 1, secondQuote).replace(/""/g, '"');
+        return getSafeTicketUrl(formulaUrl);
+      }
+    }
+    return "";
+  }
+
   function parseTicketWorkbook(workbook, fileName) {
     const sheetName = workbook.SheetNames[0];
     if (!sheetName) throw new Error("The ticket workbook does not contain a worksheet.");
@@ -190,12 +219,17 @@
       const row = rows[index] || [];
       if (!isNonEmptyRow(row)) continue;
       const values = headers.map((_, columnIndex) => cellText(row[columnIndex]));
+      const requestId = cellText(row[requestIndex]);
+      const requestIdCellAddress = XLSX.utils.encode_cell({ r: index, c: requestIndex });
+      const requestIdCell = workbook.Sheets[sheetName]?.[requestIdCellAddress];
+      const requestIdUrl = getRequestIdHyperlink(requestIdCell);
       const subject = cellText(row[subjectIndex]);
       const description = cellText(row[descriptionIndex]);
-      if (!subject && !description && !cellText(row[requestIndex])) continue;
+      if (!subject && !description && !requestId) continue;
       tickets.push({
         excelRow: index + 1,
-        requestId: cellText(row[requestIndex]) || `Row ${index + 1}`,
+        requestId: requestId || `Row ${index + 1}`,
+        requestIdUrl,
         subject,
         description,
         technician: technicianIndex >= 0 ? cellText(row[technicianIndex]) : "",
@@ -533,6 +567,35 @@
     }
   }
 
+  async function copyRequestId(requestId, button) {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(String(requestId));
+      } else {
+        const temporaryInput = document.createElement("textarea");
+        temporaryInput.value = String(requestId);
+        temporaryInput.setAttribute("readonly", "");
+        temporaryInput.style.position = "fixed";
+        temporaryInput.style.opacity = "0";
+        temporaryInput.style.pointerEvents = "none";
+        document.body.appendChild(temporaryInput);
+        temporaryInput.select();
+        const copied = document.execCommand("copy");
+        temporaryInput.remove();
+        if (!copied) throw new Error("Clipboard copy was not allowed by this browser.");
+      }
+      button.classList.add("copied");
+      button.title = "Copied!";
+      showToast(`Copied Request ID ${requestId}`);
+      window.setTimeout(() => {
+        button.classList.remove("copied");
+        button.title = "Copy Request ID";
+      }, 1400);
+    } catch (error) {
+      showToast("Could not copy this Request ID. Please copy it manually.", 4200);
+    }
+  }
+
   function renderTicketResults() {
     const filtered = getFilteredResults();
     const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
@@ -544,7 +607,42 @@
 
     currentPage.forEach((result) => {
       const row = document.createElement("tr");
-      createCell(row, result.requestId);
+      const requestIdCell = document.createElement("td");
+      requestIdCell.className = "request-id-cell";
+      const requestIdContent = document.createElement("div");
+      requestIdContent.className = "request-id-content";
+
+      if (result.requestIdUrl) {
+        const requestIdLink = document.createElement("a");
+        requestIdLink.className = "request-id-link";
+        requestIdLink.href = result.requestIdUrl;
+        requestIdLink.target = "_blank";
+        requestIdLink.rel = "noopener noreferrer";
+        requestIdLink.textContent = result.requestId;
+        requestIdLink.title = "Open ticket in a new tab";
+        requestIdContent.appendChild(requestIdLink);
+      } else {
+        const requestIdText = document.createElement("span");
+        requestIdText.className = "request-id-text";
+        requestIdText.textContent = result.requestId;
+        requestIdContent.appendChild(requestIdText);
+      }
+
+      const copyButton = document.createElement("button");
+      copyButton.type = "button";
+      copyButton.className = "request-id-copy";
+      copyButton.textContent = "⧉";
+      copyButton.title = "Copy Request ID";
+      copyButton.setAttribute("aria-label", `Copy Request ID ${result.requestId}`);
+      copyButton.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        copyRequestId(result.requestId, copyButton);
+      });
+      requestIdContent.appendChild(copyButton);
+      requestIdCell.appendChild(requestIdContent);
+      row.appendChild(requestIdCell);
+
       const subjectCell = createCell(row, result.subject || "(No subject)");
       subjectCell.title = result.subject || "No subject";
       const descriptionCell = createCell(row, result.description || "(No description)", "description-cell");
@@ -643,6 +741,25 @@
     elements.reportSection.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
+  function applyRequestIdHyperlinks(worksheet, results, originalHeaders) {
+    const requestIdColumn = originalHeaders.findIndex((header) =>
+      ["requestid", "ticketid", "requestnumber"].includes(normalizeHeader(header))
+    );
+    if (requestIdColumn < 0) return;
+
+    results.forEach((result, rowIndex) => {
+      const url = getSafeTicketUrl(result.requestIdUrl || "");
+      if (!url) return;
+      const cellAddress = XLSX.utils.encode_cell({ r: rowIndex + 1, c: requestIdColumn });
+      const cell = worksheet[cellAddress];
+      if (!cell) return;
+      cell.l = {
+        Target: url,
+        Tooltip: `Open ticket ${result.requestId}`
+      };
+    });
+  }
+
   function buildExportWorkbook() {
     const metrics = getMetrics(state.results);
     const rulePerformance = calculateRulePerformance(state.results, state.rules);
@@ -701,6 +818,7 @@
     ];
     const ticketRows = state.results.map(toDetailRow);
     const classificationSheet = XLSX.utils.aoa_to_sheet([outputHeaders, ...ticketRows]);
+    applyRequestIdHyperlinks(classificationSheet, state.results, originalHeaders);
     classificationSheet["!cols"] = outputHeaders.map((header, index) => {
       const width = Math.max(String(header).length + 3, ...ticketRows.slice(0, 100).map((row) => String(row[index] ?? "").length + 2));
       return { wch: Math.min(60, Math.max(13, width)) };
@@ -734,10 +852,14 @@
     performanceSheet["!autofilter"] = { ref: `A1:G${performanceRows.length + 1}` };
     XLSX.utils.book_append_sheet(workbook, performanceSheet, "Rule Performance");
 
-    const multipleRows = state.results.filter((result) => result.matches.length > 1).map(toDetailRow);
-    const noMatchRows = state.results.filter((result) => result.matches.length === 0).map(toDetailRow);
+    const multipleResults = state.results.filter((result) => result.matches.length > 1);
+    const noMatchResults = state.results.filter((result) => result.matches.length === 0);
+    const multipleRows = multipleResults.map(toDetailRow);
+    const noMatchRows = noMatchResults.map(toDetailRow);
     const multipleSheet = XLSX.utils.aoa_to_sheet([outputHeaders, ...multipleRows]);
     const noMatchSheet = XLSX.utils.aoa_to_sheet([outputHeaders, ...noMatchRows]);
+    applyRequestIdHyperlinks(multipleSheet, multipleResults, originalHeaders);
+    applyRequestIdHyperlinks(noMatchSheet, noMatchResults, originalHeaders);
     XLSX.utils.book_append_sheet(workbook, multipleSheet, "Multiple Classifications");
     XLSX.utils.book_append_sheet(workbook, noMatchSheet, "No Match");
     return workbook;
