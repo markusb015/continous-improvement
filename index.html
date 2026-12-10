@@ -113,7 +113,26 @@
               <button class="filter-tab" data-filter="multiple" type="button">3+ <span id="count-multiple">0</span></button>
               <button class="filter-tab" data-filter="unmatched" type="button">No match <span id="count-unmatched">0</span></button>
             </div>
-            <label class="search-wrap flex h-10 w-full items-center gap-2 rounded-xl border border-white/10 bg-slate-900/80 px-3 text-slate-400 transition focus-within:border-blue-400/50 focus-within:ring-2 focus-within:ring-blue-500/10 md:max-w-xs"><span class="text-lg" aria-hidden="true">⌕</span><span class="visually-hidden">Search results</span><input class="min-w-0 flex-1 bg-transparent text-sm text-slate-100 outline-none placeholder:text-slate-500" id="result-search" type="search" placeholder="Search tickets or alert types"></label>
+            <div class="result-search-tools flex w-full items-center gap-2 md:w-auto">
+              <label class="search-wrap flex h-10 min-w-0 flex-1 items-center gap-2 rounded-xl border border-white/10 bg-slate-900/80 px-3 text-slate-400 transition focus-within:border-blue-400/50 focus-within:ring-2 focus-within:ring-blue-500/10 md:w-72 md:flex-none"><span class="text-lg" aria-hidden="true">⌕</span><span class="visually-hidden">Search results</span><input class="min-w-0 flex-1 bg-transparent text-sm text-slate-100 outline-none placeholder:text-slate-500" id="result-search" type="search" placeholder="Search tickets or alert types"></label>
+              <div class="alert-type-filter relative">
+                <button class="alert-type-filter-button relative inline-flex size-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-slate-900/80 text-slate-300 transition hover:border-blue-400/40 hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400/60" id="alert-type-filter-button" type="button" aria-label="Filter by matched alert type" aria-expanded="false" aria-controls="alert-type-filter-panel" aria-pressed="false" title="Filter by matched alert type">
+                  <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16l-6.2 7.2v5.1l-3.6 1.8v-6.9L4 5Z"/></svg>
+                  <span class="alert-type-filter-count" id="alert-type-filter-count" hidden></span>
+                </button>
+                <div class="alert-type-filter-panel absolute right-0 top-full z-30 mt-2 w-[min(340px,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-slate-700/80 bg-slate-950 shadow-2xl shadow-black/50" id="alert-type-filter-panel" hidden>
+                  <div class="flex items-center justify-between gap-3 border-b border-white/[0.08] px-4 py-3">
+                    <div>
+                      <h4 class="text-sm font-semibold text-slate-100">Matched alert types</h4>
+                      <p class="mt-0.5 text-[11px] text-slate-500">Show tickets matching any selected type</p>
+                    </div>
+                    <button class="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-blue-300 transition hover:bg-blue-400/10 hover:text-blue-200" id="clear-alert-type-filter" type="button">Clear</button>
+                  </div>
+                  <div class="alert-type-filter-options max-h-80 overflow-y-auto p-2" id="alert-type-filter-options" role="group" aria-label="Alert types"></div>
+                  <div class="border-t border-white/[0.08] px-4 py-2 text-[11px] text-slate-500">No selection shows all alert types.</div>
+                </div>
+              </div>
+            </div>
           </div>
           <div class="table-scroll ticket-scroll relative overflow-auto">
             <table class="data-table ticket-results-table w-full min-w-[1450px] border-collapse text-left text-sm">
