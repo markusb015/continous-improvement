@@ -21,6 +21,13 @@ The rules are built into `script.js`; no separate rules workbook is required. Mu
 
 A ticket is counted once per alert type even when multiple alternative pairs for that type match. Double and 3+ classifications count distinct alert types, not the number of pairs hit.
 
+## Site24x7 country capture
+
+For \`[Site24x7]\` tickets, the audit reads the country independently from the Subject and from the Site24x7 \`Display Name\` title embedded in the Description. Country names are normalized for case, spacing, and punctuation (for example, \`Costa_Rica\` is reported as \`Costa Rica\`). The report keeps separate Subject Country and Title Country values and flags whether they agree, appear in one field only, mismatch, or are not found.
+
+Country metadata does not create additional alert classifications or keyword-pair matches. The exported report includes country fields on the Ticket Classifications sheet and a dedicated Site24x7 Countries worksheet for review. Generic region labels such as \`ANZ\` are not treated as countries.
+
+
 Matching is case-insensitive and normalizes Unicode compatibility forms, zero-width characters, common whitespace, and punctuation before phrase matching. Original ticket text is retained in the exported report.
 
 ## Ticket workbook format
