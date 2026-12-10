@@ -43,11 +43,8 @@
 
   const $ = (selector) => document.querySelector(selector);
   const elements = {
-    rulesFile: $("#rules-file"),
     ticketsFile: $("#tickets-file"),
-    rulesStatus: $("#rules-status"),
     ticketsStatus: $("#tickets-status"),
-    rulesDot: $("#rules-status").previousElementSibling,
     ticketsDot: $("#tickets-dot"),
     runButton: $("#run-audit"),
     reportSection: $("#report-section"),
@@ -189,96 +186,9 @@
     return { tickets, headers, sheetName, fileName };
   }
 
-  function parseCombinedKeyword(value) {
-    const text = cellText(value);
-    const separatorIndex = text.indexOf("+");
-    if (separatorIndex < 0) return null;
-    const subjectKeyword = text.slice(0, separatorIndex).trim();
-    const descriptionKeyword = text.slice(separatorIndex + 1).trim();
-    if (!subjectKeyword || !descriptionKeyword) return null;
-    return { subjectKeyword, descriptionKeyword };
-  }
 
-  function parseRulesWorkbook(workbook) {
-    const sheetName = workbook.SheetNames[0];
-    if (!sheetName) throw new Error("The rules workbook does not contain a worksheet.");
-    const rows = getSheetRows(workbook, sheetName);
-    let headerInfo = null;
 
-    for (let rowIndex = 0; rowIndex < Math.min(rows.length, 30); rowIndex += 1) {
-      const headerMap = new Map();
-      (rows[rowIndex] || []).forEach((value, columnIndex) => {
-        const key = normalizeHeader(value);
-        if (key && !headerMap.has(key)) headerMap.set(key, columnIndex);
-      });
-      const typeIndex = findHeaderIndex(headerMap, ["Type", "Alert Type", "Classification"]);
-      const subjectIndex = findHeaderIndex(headerMap, ["Subject Keyword", "Subject Filter", "Subject Term"]);
-      const descriptionIndex = findHeaderIndex(headerMap, ["Description Keyword", "Description Filter", "Description Term"]);
-      const combinedIndex = findHeaderIndex(headerMap, ["Keyword", "Keywords", "Keyword Pair", "Filter Keywords"]);
-      const excludeSubjectIndex = findHeaderIndex(headerMap, ["Exclude Subject Keyword", "Subject Exclusion", "Exclude Subject"]);
-      const excludeDescriptionIndex = findHeaderIndex(headerMap, ["Exclude Description Keyword", "Description Exclusion", "Exclude Description"]);
-      if (typeIndex >= 0 && ((subjectIndex >= 0 && descriptionIndex >= 0) || combinedIndex >= 0)) {
-        headerInfo = { rowIndex, typeIndex, subjectIndex, descriptionIndex, combinedIndex, excludeSubjectIndex, excludeDescriptionIndex };
-        break;
-      }
-    }
 
-    if (!headerInfo) {
-      throw new Error("Rules workbook needs a Type column and either Subject Keyword + Description Keyword columns, or one Keyword column formatted as subject keyword + description keyword.");
-    }
-
-    const parsedRules = [];
-    const invalidRows = [];
-    const seen = new Set();
-    for (let index = headerInfo.rowIndex + 1; index < rows.length; index += 1) {
-      const row = rows[index] || [];
-      if (!isNonEmptyRow(row)) continue;
-      const type = cellText(row[headerInfo.typeIndex]);
-      let subjectKeyword = "";
-      let descriptionKeyword = "";
-
-      if (headerInfo.subjectIndex >= 0 && headerInfo.descriptionIndex >= 0) {
-        subjectKeyword = cellText(row[headerInfo.subjectIndex]);
-        descriptionKeyword = cellText(row[headerInfo.descriptionIndex]);
-      } else {
-        const pair = parseCombinedKeyword(row[headerInfo.combinedIndex]);
-        if (pair) {
-          subjectKeyword = pair.subjectKeyword;
-          descriptionKeyword = pair.descriptionKeyword;
-        }
-      }
-
-      const excludeSubjectKeyword = headerInfo.excludeSubjectIndex >= 0
-        ? cellText(row[headerInfo.excludeSubjectIndex]) : "";
-      const excludeDescriptionKeyword = headerInfo.excludeDescriptionIndex >= 0
-        ? cellText(row[headerInfo.excludeDescriptionIndex]) : "";
-
-      if (!type || !subjectKeyword || !descriptionKeyword) {
-        invalidRows.push(index + 1);
-        continue;
-      }
-
-      const uniqueKey = [
-        normalizeText(type),
-        normalizeForMatch(subjectKeyword),
-        normalizeForMatch(descriptionKeyword),
-        normalizeForMatch(excludeSubjectKeyword),
-        normalizeForMatch(excludeDescriptionKeyword)
-      ].join("||");
-      if (seen.has(uniqueKey)) continue;
-      seen.add(uniqueKey);
-      parsedRules.push({
-        type, subjectKeyword, descriptionKeyword,
-        excludeSubjectKeyword, excludeDescriptionKeyword
-      });
-    }
-
-    if (!parsedRules.length) {
-      throw new Error("No valid keyword rules were found. Each rule needs a type, a subject keyword, and a description keyword.");
-    }
-
-    return { rules: parsedRules, invalidRows };
-  }
 
   async function readWorkbookFile(file) {
     if (!window.XLSX) {
@@ -292,27 +202,7 @@
     elements.runButton.disabled = state.tickets.length === 0 || state.rules.length === 0;
   }
 
-  async function handleRulesUpload(file) {
-    if (!file) return;
-    elements.rulesStatus.textContent = `Reading ${file.name}…`;
-    elements.rulesDot.classList.remove("ready", "error");
-    try {
-      const workbook = await readWorkbookFile(file);
-      const parsed = parseRulesWorkbook(workbook);
-      state.rules = parsed.rules;
-      state.ruleFileName = file.name;
-      const typeCount = getRuleGroups(parsed.rules).length;
-      elements.rulesStatus.textContent = `${typeCount} alert type(s) · ${parsed.rules.length} keyword pair(s) loaded from ${file.name}${parsed.invalidRows.length ? ` · ${parsed.invalidRows.length} invalid row(s) skipped` : ""}`;
-      elements.rulesDot.classList.add("ready");
-      updateRunButton();
-      if (state.hasReport) showToast("Rules updated. Run the audit again to refresh the report.");
-      else showToast(`${typeCount} alert types and ${parsed.rules.length} keyword pairs loaded.`);
-    } catch (error) {
-      elements.rulesStatus.textContent = error.message;
-      elements.rulesDot.classList.add("error");
-      showToast("Could not load the rules workbook. See the rules upload message.", 4500);
-    }
-  }
+
 
   async function handleTicketsUpload(file) {
     if (!file) return;
@@ -570,7 +460,7 @@
         pair.excludeSubjectKeyword, pair.excludeDescriptionKeyword
       ]);
       const haystack = normalizeText([
-        result.requestId, result.subject, result.description, result.technician,
+        result.requestId, result.subject, result.description,
         result.resultLabel, ...pairTerms, ...diagnosticTerms
       ].join(" "));
       return haystack.includes(query);
@@ -597,8 +487,9 @@
       const row = document.createElement("tr");
       createCell(row, result.requestId);
       const subjectCell = createCell(row, result.subject || "(No subject)");
-      subjectCell.title = result.description || "No description";
-      createCell(row, result.technician || "—");
+      subjectCell.title = result.subject || "No subject";
+      const descriptionCell = createCell(row, result.description || "(No description)", "description-cell");
+      descriptionCell.title = result.description || "No description";
       const badgeCell = document.createElement("td");
       badgeCell.appendChild(makeResultBadge(result));
       row.appendChild(badgeCell);
@@ -776,26 +667,7 @@
     return workbook;
   }
 
-  function downloadRulesTemplate() {
-    if (!window.XLSX) {
-      showToast("Excel export could not load. Check your internet connection and refresh.");
-      return;
-    }
-    const rows = [
-      ["Type", "Subject Keyword", "Description Keyword", "Exclude Subject Keyword", "Exclude Description Keyword"],
-      ...DEFAULT_RULES.map((rule) => [
-        rule.type, rule.subjectKeyword, rule.descriptionKeyword,
-        rule.excludeSubjectKeyword || "", rule.excludeDescriptionKeyword || ""
-      ])
-    ];
-    const workbook = XLSX.utils.book_new();
-    const worksheet = XLSX.utils.aoa_to_sheet(rows);
-    worksheet["!cols"] = [{ wch: 32 }, { wch: 44 }, { wch: 55 }, { wch: 36 }, { wch: 42 }];
-    worksheet["!autofilter"] = { ref: `A1:E${rows.length}` };
-    XLSX.utils.book_append_sheet(workbook, worksheet, "Keyword Rules");
-    XLSX.writeFile(workbook, "Ticket_Audit_Keyword_Rules_Template.xlsx");
-    showToast(`Downloaded ${getRuleGroups(DEFAULT_RULES).length} alert types across ${DEFAULT_RULES.length} alternative keyword pairs.`);
-  }
+
 
   function downloadReport() {
     if (!state.hasReport || !window.XLSX) return;
@@ -814,12 +686,8 @@
     state.search = "";
     state.page = 1;
     state.hasReport = false;
-    elements.rulesFile.value = "";
     elements.ticketsFile.value = "";
     elements.resultSearch.value = "";
-    elements.rulesStatus.textContent = `${getRuleGroups(DEFAULT_RULES).length} built-in alert types · ${DEFAULT_RULES.length} keyword pairs loaded`;
-    elements.rulesDot.classList.remove("error");
-    elements.rulesDot.classList.add("ready");
     elements.ticketsStatus.textContent = "No ticket workbook selected";
     elements.ticketsDot.classList.remove("ready", "error");
     elements.reportSection.hidden = true;
@@ -828,18 +696,12 @@
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  elements.rulesFile.addEventListener("change", (event) => handleRulesUpload(event.target.files?.[0]));
   elements.ticketsFile.addEventListener("change", (event) => handleTicketsUpload(event.target.files?.[0]));
   elements.runButton.addEventListener("click", () => {
     if (!state.tickets.length) return;
-    if (!state.rules.length) {
-      showToast("Load at least one valid keyword rule before running the audit.");
-      return;
-    }
     renderReport();
     showToast(`Audit completed for ${state.tickets.length.toLocaleString()} ticket(s).`);
   });
-  $("#download-template").addEventListener("click", downloadRulesTemplate);
   $("#download-report").addEventListener("click", downloadReport);
   $("#new-audit").addEventListener("click", resetAudit);
   $("#prev-page").addEventListener("click", () => {
@@ -864,7 +726,7 @@
     });
   });
 
-  [$("#rules-drop"), $("#tickets-drop")].forEach((dropZone) => {
+  [$("#tickets-drop")].forEach((dropZone) => {
     dropZone.addEventListener("dragover", (event) => {
       event.preventDefault();
       dropZone.classList.add("drag-over");
